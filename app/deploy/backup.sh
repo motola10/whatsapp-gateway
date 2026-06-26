@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Backup Evolution's Postgres database (WhatsApp auth/session store).
+# Backup WhatsApp provider's Postgres database (WhatsApp auth/session store).
 # Run manually or schedule as a VPS cron: 0 3 * * * /path/to/backup.sh
 # Requires: docker compose stack running at app/deploy/docker-compose.yml
 set -euo pipefail
 
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 TIMESTAMP=$(date +%Y%m%dT%H%M%S)
-OUTFILE="${BACKUP_DIR}/evolution-${TIMESTAMP}.sql.gz"
+OUTFILE="${BACKUP_DIR}/whatsapp-provider-${TIMESTAMP}.sql.gz"
 TMPFILE="${OUTFILE}.partial"
 COMPOSE_FILE="$(dirname "$0")/docker-compose.yml"
 
@@ -28,7 +28,7 @@ fi
 # failed/truncated dump (set -o pipefail catches pg_dump) never looks like a valid backup.
 docker compose -f "$COMPOSE_FILE" \
   exec -T postgres \
-  pg_dump -U evolution evolution \
+  pg_dump -U gateway gateway \
   | gzip > "$TMPFILE"
 
 mv "$TMPFILE" "$OUTFILE"

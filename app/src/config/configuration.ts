@@ -18,11 +18,11 @@ export interface AppConfig {
   sessionIdleTtlSeconds: number; // AR-SESSION: idle eviction TTL; route:{jid} key expires after this many seconds
   approvalTimeoutSeconds: number; // D8: operator must reply /approve or /deny within this window
   heartbeatIntervalSeconds: number; // D9: idle heartbeat interval (Story 3.1)
-  evolutionInstanceName: string; // Evolution instance name for proactive sends (Story 5.2)
+  whatsappInstanceName: string; // WhatsApp API instance name for proactive sends (Story 5.2)
   agentModel?: string; // Claude model for the agent SDK; undefined = SDK's own default
   agentExecutablePath?: string; // override SDK's bundled native CLI binary; undefined = use built-in
   redis: { url: string };
-  evolution: {
+  whatsapp: {
     apiUrl: string;
     apiKey: string;
     timeoutMs: number;
@@ -105,20 +105,20 @@ export function configuration(): AppConfig {
     sessionIdleTtlSeconds: env.SESSION_IDLE_TTL_SECONDS,
     approvalTimeoutSeconds: env.APPROVAL_TIMEOUT_SECONDS,
     heartbeatIntervalSeconds: env.HEARTBEAT_INTERVAL_SECONDS,
-    evolutionInstanceName: env.EVOLUTION_INSTANCE_NAME,
+    whatsappInstanceName: env.WHATSAPP_INSTANCE_NAME,
     ...(env.AGENT_MODEL !== undefined && { agentModel: env.AGENT_MODEL }),
     ...(env.AGENT_EXECUTABLE_PATH !== undefined && {
       agentExecutablePath: env.AGENT_EXECUTABLE_PATH,
     }),
     redis: { url: env.REDIS_URL },
-    evolution: {
-      apiUrl: env.EVOLUTION_API_URL,
-      apiKey: env.EVOLUTION_API_KEY,
-      timeoutMs: env.EVOLUTION_TIMEOUT_MS,
-      maxRetries: env.EVOLUTION_MAX_RETRIES,
-      retryBaseMs: env.EVOLUTION_RETRY_BASE_MS,
-      cbThreshold: env.EVOLUTION_CB_THRESHOLD,
-      cbResetTimeoutMs: env.EVOLUTION_CB_RESET_TIMEOUT_MS,
+    whatsapp: {
+      apiUrl: env.WHATSAPP_API_URL,
+      apiKey: env.WHATSAPP_API_KEY,
+      timeoutMs: env.WHATSAPP_TIMEOUT_MS,
+      maxRetries: env.WHATSAPP_MAX_RETRIES,
+      retryBaseMs: env.WHATSAPP_RETRY_BASE_MS,
+      cbThreshold: env.WHATSAPP_CB_THRESHOLD,
+      cbResetTimeoutMs: env.WHATSAPP_CB_RESET_TIMEOUT_MS,
     },
     outbound: {
       rateMax: env.OUTBOUND_RATE_MAX,

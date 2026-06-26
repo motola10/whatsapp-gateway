@@ -161,13 +161,13 @@ describe('Health (e2e)', () => {
       ({ app, operatorHealthService } = await buildApp(true));
 
       operatorHealthService.markDegraded('wa_link_down');
-      operatorHealthService.markDegraded('evolution_circuit_open');
+      operatorHealthService.markDegraded('whatsapp_circuit_open');
       await request(app.getHttpServer()).get('/v1/health/ready').expect(503);
 
       operatorHealthService.clearDegraded('wa_link_down');
       await request(app.getHttpServer()).get('/v1/health/ready').expect(503);
 
-      operatorHealthService.clearDegraded('evolution_circuit_open');
+      operatorHealthService.clearDegraded('whatsapp_circuit_open');
       await request(app.getHttpServer()).get('/v1/health/ready').expect(200);
     });
   });

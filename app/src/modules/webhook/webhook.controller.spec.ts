@@ -2,11 +2,11 @@ import { CanActivate } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { WebhookSecretGuard } from '../../common/guards/webhook-secret.guard';
-import { EvolutionEventDto } from './dto/evolution-event.dto';
+import { WhatsAppEventDto } from './dto/whatsapp-event.dto';
 import { WebhookController } from './webhook.controller';
 import { WebhookService } from './webhook.service';
 
-const UPSERT_DTO: EvolutionEventDto = {
+const UPSERT_DTO: WhatsAppEventDto = {
   event: 'messages.upsert',
   instance: 'spike',
   data: {
@@ -57,7 +57,7 @@ describe('WebhookController', () => {
   });
 
   it('returns fast ack even for connection.update (ignored events)', async () => {
-    const dto: EvolutionEventDto = {
+    const dto: WhatsAppEventDto = {
       event: 'connection.update',
       instance: 'spike',
       data: {},

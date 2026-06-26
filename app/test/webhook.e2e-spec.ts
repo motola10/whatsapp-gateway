@@ -212,7 +212,7 @@ describe('Webhook (e2e)', () => {
     expect(handleSpy).not.toHaveBeenCalled();
   });
 
-  it('real Evolution fixture (with extra fields) passes validation and returns 200', () => {
+  it('real WhatsApp provider fixture (with extra fields) passes validation and returns 200', () => {
     // Proves that the extra envelope fields (apikey, sender, server_url, date_time, destination)
     // do NOT cause forbidNonWhitelisted: true to 400 the request
     return request(app.getHttpServer())
@@ -271,12 +271,12 @@ describe('Webhook (e2e)', () => {
     );
   });
 
-  // ── Evolution v2.3.x payload-shape regression ───────────────────────────────
+  // ── WhatsApp API v2.3.x payload-shape regression ───────────────────────────────
 
   it('v2.3.x messages.upsert with new key fields (remoteJidAlt/participant/addressingMode) passes the global forbidNonWhitelisted pipe and maps the phone remoteJid', async () => {
-    // Regression: Evolution v2.3.x added remoteJidAlt, participant, and
+    // Regression: WhatsApp API v2.3.x added remoteJidAlt, participant, and
     // addressingMode to data.key, and now delivers DMs with the phone-form
-    // (@s.whatsapp.net) remoteJid (addressingMode: "lid"). Before EvolutionKeyDto
+    // (@s.whatsapp.net) remoteJid (addressingMode: "lid"). Before WhatsAppKeyDto
     // declared these fields, the global ValidationPipe (forbidNonWhitelisted: true)
     // 400'd the whole payload. This test fails if the DTO fields are removed.
     const handleSpy = jest.spyOn(webhookService, 'handle');

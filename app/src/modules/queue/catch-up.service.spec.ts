@@ -41,7 +41,7 @@ let cfg: { allowedGroupJids: string[]; gatewayOwnJid: string };
 // Plain function — not a jest.fn() so jest.resetAllMocks() doesn't wipe it
 const mockConfig = {
   get: (key: string) => {
-    if (key === 'evolution') return { apiUrl: 'http://evo', apiKey: 'k' };
+    if (key === 'whatsapp') return { apiUrl: 'http://evo', apiKey: 'k' };
     if (key === 'allowedGroupJids') return cfg.allowedGroupJids;
     if (key === 'gatewayOwnJid') return cfg.gatewayOwnJid;
     return undefined;

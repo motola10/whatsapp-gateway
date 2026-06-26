@@ -3,14 +3,14 @@ import type { ConfigService } from '@nestjs/config';
 
 import type { AppConfig } from '../../config/configuration';
 import type { OperatorHealthService } from '../../common/health/operator-health.service';
-import { CircuitOpenError, EvolutionAdapter } from './evolution.adapter';
+import { CircuitOpenError, WhatsAppAdapter } from './whatsapp.adapter';
 
 // ---------------------------------------------------------------------------
 // Config used in all tests
 // ---------------------------------------------------------------------------
 
 const DEFAULT_CFG = {
-  apiUrl: 'http://evolution.test',
+  apiUrl: 'http://whatsapp-provider.test',
   apiKey: 'test-key',
   timeoutMs: 5000,
   maxRetries: 2, // 1 initial + 2 retries = 3 fetch calls per (non-probe) sendText
@@ -39,7 +39,7 @@ function makeMockQueue() {
 function makeAdapter(mockQueue = makeMockQueue()) {
   const configService = {
     get: jest.fn().mockImplementation((key: string) => {
-      if (key === 'evolution') return DEFAULT_CFG;
+      if (key === 'whatsapp') return DEFAULT_CFG;
       return undefined;
     }),
   } as unknown as ConfigService<AppConfig, true>;
@@ -54,7 +54,7 @@ function makeAdapter(mockQueue = makeMockQueue()) {
     get: jest.fn().mockReturnValue(mockQueue),
   } as unknown as ModuleRef;
 
-  const adapter = new EvolutionAdapter(
+  const adapter = new WhatsAppAdapter(
     configService,
     operatorHealthService,
     moduleRef,
@@ -117,7 +117,7 @@ async function run(p: Promise<void>, expectFail?: string): Promise<void> {
 // Trip the circuit: call sendText `cbThreshold` times, each exhausting retries.
 // Leaves the circuit OPEN (probe timer armed but not fired).
 async function tripCircuit(
-  adapter: EvolutionAdapter,
+  adapter: WhatsAppAdapter,
   threshold = DEFAULT_CFG.cbThreshold,
 ): Promise<void> {
   fail(503);
@@ -126,7 +126,7 @@ async function tripCircuit(
   }
 }
 
-const loggerOf = (adapter: EvolutionAdapter) =>
+const loggerOf = (adapter: WhatsAppAdapter) =>
   (adapter as unknown as { logger: { log: jest.Mock; warn: jest.Mock } })
     .logger;
 
@@ -153,7 +153,7 @@ afterEach(() => {
 // CLOSED — successful send
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — CLOSED, success', () => {
+describe('WhatsAppAdapter — CLOSED, success', () => {
   it('calls fetch with correct URL, method, headers, and body', async () => {
     const { adapter } = makeAdapter();
     ok();
@@ -162,7 +162,7 @@ describe('EvolutionAdapter — CLOSED, success', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('http://evolution.test/message/sendText/inst');
+    expect(url).toBe('http://whatsapp-provider.test/message/sendText/inst');
     expect(init.method).toBe('POST');
     const headers = init.headers as Record<string, string>;
     expect(headers['apikey']).toBe('test-key');
@@ -186,7 +186,7 @@ describe('EvolutionAdapter — CLOSED, success', () => {
 // AC1 — retry with exponential backoff
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — retry with backoff', () => {
+describe('WhatsAppAdapter — retry with backoff', () => {
   it('retries maxRetries times on failure then succeeds', async () => {
     const { adapter } = makeAdapter();
     // fail twice, then succeed
@@ -225,14 +225,14 @@ describe('EvolutionAdapter — retry with backoff', () => {
 // AC2 — circuit trips to OPEN
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — circuit trips to OPEN', () => {
+describe('WhatsAppAdapter — circuit trips to OPEN', () => {
   it('trips after cbThreshold failing calls and calls markDegraded + queue.pause', async () => {
     const { adapter, operatorHealthService, mockQueue } = makeAdapter();
     await tripCircuit(adapter);
 
     expect(operatorHealthService.markDegraded).toHaveBeenCalledTimes(1);
     expect(operatorHealthService.markDegraded).toHaveBeenCalledWith(
-      'evolution_circuit_open',
+      'whatsapp_circuit_open',
     );
     expect(mockQueue.pause).toHaveBeenCalledTimes(1);
   });
@@ -247,7 +247,7 @@ describe('EvolutionAdapter — circuit trips to OPEN', () => {
     expect(operatorHealthService.markDegraded).not.toHaveBeenCalled();
   });
 
-  it('emits evolution.circuit.opened log exactly once on trip', async () => {
+  it('emits whatsapp.circuit.opened log exactly once on trip', async () => {
     const { adapter } = makeAdapter();
     const warnSpy = jest.spyOn(loggerOf(adapter), 'warn');
     await tripCircuit(adapter);
@@ -255,7 +255,7 @@ describe('EvolutionAdapter — circuit trips to OPEN', () => {
     const openedCalls = warnSpy.mock.calls.filter(
       ([arg]) =>
         (arg as Record<string, unknown>)['event'] ===
-        'evolution.circuit.opened',
+        'whatsapp.circuit.opened',
     );
     expect(openedCalls).toHaveLength(1);
   });
@@ -265,7 +265,7 @@ describe('EvolutionAdapter — circuit trips to OPEN', () => {
 // AC3 — OPEN circuit fast-fails
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — OPEN circuit fast-fail', () => {
+describe('WhatsAppAdapter — OPEN circuit fast-fail', () => {
   it('throws CircuitOpenError without calling fetch', async () => {
     const { adapter } = makeAdapter();
     await tripCircuit(adapter);
@@ -283,7 +283,7 @@ describe('EvolutionAdapter — OPEN circuit fast-fail', () => {
 // AC3 — self-arming recovery probe (deadlock fix)
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — self-arming recovery probe', () => {
+describe('WhatsAppAdapter — self-arming recovery probe', () => {
   it('resumes the queue after cbResetTimeoutMs WITHOUT any sendText call', async () => {
     const { adapter, mockQueue } = makeAdapter();
     await tripCircuit(adapter);
@@ -304,7 +304,7 @@ describe('EvolutionAdapter — self-arming recovery probe', () => {
     ok();
     await run(adapter.sendText('jid', 'msg', 'inst'));
     expect(operatorHealthService.clearDegraded).toHaveBeenCalledWith(
-      'evolution_circuit_open',
+      'whatsapp_circuit_open',
     );
   });
 });
@@ -313,8 +313,8 @@ describe('EvolutionAdapter — self-arming recovery probe', () => {
 // AC3/AC4 — HALF_OPEN probe outcomes
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — HALF_OPEN probe', () => {
-  async function tripAndOpenHalf(adapter: EvolutionAdapter) {
+describe('WhatsAppAdapter — HALF_OPEN probe', () => {
+  async function tripAndOpenHalf(adapter: WhatsAppAdapter) {
     await tripCircuit(adapter);
     // Probe timer fires → HALF_OPEN + resume.
     await jest.advanceTimersByTimeAsync(DEFAULT_CFG.cbResetTimeoutMs);
@@ -339,7 +339,7 @@ describe('EvolutionAdapter — HALF_OPEN probe', () => {
     await run(adapter.sendText('jid', 'msg', 'inst'));
 
     expect(operatorHealthService.clearDegraded).toHaveBeenCalledWith(
-      'evolution_circuit_open',
+      'whatsapp_circuit_open',
     );
     expect(mockQueue.resume).toHaveBeenCalled();
   });
@@ -361,7 +361,7 @@ describe('EvolutionAdapter — HALF_OPEN probe', () => {
     const { adapter, operatorHealthService, mockQueue } = makeAdapter();
     await tripAndOpenHalf(adapter);
 
-    // Override getState to simulate wa_link_down still active after clearing evolution_circuit_open
+    // Override getState to simulate wa_link_down still active after clearing whatsapp_circuit_open
     (operatorHealthService.getState as jest.Mock).mockReturnValue({
       healthy: false,
       conditions: ['wa_link_down'],
@@ -375,7 +375,7 @@ describe('EvolutionAdapter — HALF_OPEN probe', () => {
     await run(adapter.sendText('jid', 'msg', 'inst'));
 
     expect(operatorHealthService.clearDegraded).toHaveBeenCalledWith(
-      'evolution_circuit_open',
+      'whatsapp_circuit_open',
     );
     // onCircuitClose must NOT resume the queue because wa_link_down is still active.
     expect(mockQueue.resume).not.toHaveBeenCalled();
@@ -402,7 +402,7 @@ describe('EvolutionAdapter — HALF_OPEN probe', () => {
 // Boot reconciliation (restart-stuck fix)
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — onApplicationBootstrap reconcile', () => {
+describe('WhatsAppAdapter — onApplicationBootstrap reconcile', () => {
   it('resumes a queue that is paused at startup', async () => {
     const mockQueue = makeMockQueue();
     mockQueue.isPaused.mockResolvedValue(true);
@@ -437,7 +437,7 @@ describe('EvolutionAdapter — onApplicationBootstrap reconcile', () => {
 // AC5 — error body in thrown error
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — AC5 error body', () => {
+describe('WhatsAppAdapter — AC5 error body', () => {
   it('includes truncated response body in the error message', async () => {
     const { adapter } = makeAdapter();
     fail(404, 'instance not found');
@@ -466,7 +466,7 @@ describe('EvolutionAdapter — AC5 error body', () => {
 // NFR-6 — no PII in any log call
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — NFR-6 no message content in logs', () => {
+describe('WhatsAppAdapter — NFR-6 no message content in logs', () => {
   it('does not log jid or text on success', async () => {
     const { adapter } = makeAdapter();
     const logSpy = jest.spyOn(loggerOf(adapter), 'log');
@@ -499,7 +499,7 @@ describe('EvolutionAdapter — NFR-6 no message content in logs', () => {
 // Safe degradation — queue resolution failure
 // ---------------------------------------------------------------------------
 
-describe('EvolutionAdapter — queue resolution failure is safe', () => {
+describe('WhatsAppAdapter — queue resolution failure is safe', () => {
   it('does not propagate if moduleRef.get throws when circuit trips', async () => {
     const { adapter, moduleRef } = makeAdapter();
     (moduleRef.get as jest.Mock).mockImplementation(() => {
@@ -508,7 +508,7 @@ describe('EvolutionAdapter — queue resolution failure is safe', () => {
 
     fail(503);
     for (let i = 0; i < DEFAULT_CFG.cbThreshold; i++) {
-      // Should reject with the Evolution HTTP error, not the queue resolution error
+      // Should reject with the provider HTTP error, not the queue resolution error
       await run(adapter.sendText('jid', 'msg', 'inst'), 'HTTP 503');
     }
   });

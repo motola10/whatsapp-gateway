@@ -38,8 +38,8 @@ To change N: edit ${groupConfigFileName(groupJid)} to set { "historyN": <number>
 // ponytail: global cap — agent can request less, never more than this
 const HISTORY_CAP = 50;
 
-// ponytail: minimal type for Evolution findMessages response shape
-interface EvolutionMessage {
+// ponytail: minimal type for WhatsApp API findMessages response shape
+interface WhatsAppMessage {
   messageTimestamp?: number;
   pushName?: string;
   message?: { conversation?: string };
@@ -140,7 +140,7 @@ export class InboundProcessor {
     if (historyN <= 0) return '';
 
     const n = Math.min(historyN, HISTORY_CAP);
-    const { apiUrl, apiKey } = this.configService.get('evolution', {
+    const { apiUrl, apiKey } = this.configService.get('whatsapp', {
       infer: true,
     });
 
@@ -157,15 +157,15 @@ export class InboundProcessor {
       // as "no messages" and silently yields empty history.
       if (!res.ok) throw new Error(`findMessages HTTP ${res.status}`);
       const raw = (await res.json()) as {
-        messages?: EvolutionMessage[] | { records?: EvolutionMessage[] };
+        messages?: WhatsAppMessage[] | { records?: WhatsAppMessage[] };
       };
       const msgs = (
         Array.isArray(raw.messages)
           ? raw.messages
-          : ((raw.messages as { records?: EvolutionMessage[] })?.records ?? [])
+          : ((raw.messages as { records?: WhatsAppMessage[] })?.records ?? [])
       )
         .sort((a, b) => (a.messageTimestamp ?? 0) - (b.messageTimestamp ?? 0))
-        // Evolution's `limit` isn't reliably honored — enforce historyN ourselves.
+        // WhatsApp API's `limit` isn't reliably honored — enforce historyN ourselves.
         .slice(-n);
       const lines = msgs.map((m) => {
         const t = new Date((m.messageTimestamp ?? 0) * 1000);

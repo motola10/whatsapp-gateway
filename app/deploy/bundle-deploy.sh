@@ -5,7 +5,7 @@
 # copy). Uses ambient ~/.claude auth (host mode) — no API key needed.
 #
 # Usage (from inside the extracted bundle dir):
-#   ./deploy.sh up     # installs deps if needed, Evolution+Redis, gateway in background
+#   ./deploy.sh up     # installs deps if needed, WhatsApp provider+Redis, gateway in background
 #   ./deploy.sh down   # stop gateway process + wa-gateway-redis + dev stack
 set -euo pipefail
 

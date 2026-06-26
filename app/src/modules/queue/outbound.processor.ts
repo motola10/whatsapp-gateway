@@ -59,7 +59,7 @@ export class OutboundProcessor {
     // 3. Send — compensate the daily AND loop-breaker counters on failure so
     // BullMQ job retries (attempts:3, Story 3.2 AC6) don't inflate them: a single
     // failing message must not count 3× toward either safety limit. DECR is
-    // wrapped so a Redis blip here doesn't mask the original Evolution error.
+    // wrapped so a Redis blip here doesn't mask the original provider send error.
     try {
       await this.messaging.sendText(jid, text, instance);
     } catch (err) {

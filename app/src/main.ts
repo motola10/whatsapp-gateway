@@ -43,7 +43,7 @@ async function bootstrap(): Promise<void> {
   const configService = app.get(ConfigService);
   const port = configService.getOrThrow<number>('port');
 
-  // 0.0.0.0 is REQUIRED inside containers so Caddy/Evolution can reach the webhook.
+  // 0.0.0.0 is REQUIRED inside containers so Caddy/WhatsApp provider can reach the webhook.
   await app.listen(port, '0.0.0.0');
 }
 

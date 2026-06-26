@@ -251,10 +251,10 @@ describe('OutboundProcessor.process — loop-breaker tripped', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Test: Evolution send failure — compensating decr
+// Test: provider send failure — compensating decr
 // ---------------------------------------------------------------------------
 
-describe('OutboundProcessor.process — Evolution send failure', () => {
+describe('OutboundProcessor.process — provider send failure', () => {
   it('compensates BOTH daily and loop-breaker counters and rethrows when sendText fails', async () => {
     const sendError = new Error('network error');
     mockMessaging.sendText.mockRejectedValue(sendError);

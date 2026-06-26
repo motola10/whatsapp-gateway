@@ -13,16 +13,16 @@ import {
   PROCESS_INBOUND_JOB_NAME,
 } from '../queue/queue.constants';
 import { ProcessInboundJob } from '../queue/process-inbound.job';
-import { EvolutionEventDto } from './dto/evolution-event.dto';
+import { WhatsAppEventDto } from './dto/whatsapp-event.dto';
 import { ConnectionStateService } from './connection-state.service';
 
 /**
- * Inbound mapping layer: translates the validated Evolution DTO to the internal
+ * Inbound mapping layer: translates the validated WhatsApp API DTO to the internal
  * InboundMessage domain type, applies the sender-jid allowlist gate, then the
  * idempotency check + enqueue onto the execution queue.
  * Service tier (NODE-STRUCT-2) — depends on other services/DI tokens, never
  * external vendor SDKs directly. The outbound ACL boundary (D1) lives in
- * evolution.adapter.ts.
+ * whatsapp.adapter.ts.
  */
 @Injectable()
 export class WebhookService {
@@ -37,7 +37,7 @@ export class WebhookService {
   ) {}
 
   /**
-   * Processes an inbound Evolution event.
+   * Processes an inbound WhatsApp API provider event.
    * Returns the mapped InboundMessage when the event is messages.upsert AND
    * the sender is allowlisted AND (for groups) the gateway is @mentioned AND
    * it was newly enqueued (first time seen); returns null for all other cases
@@ -47,7 +47,7 @@ export class WebhookService {
    * or driven through an agent turn, FR-6/Story 4.2).
    * Never logs message body or secrets (NFR-6).
    */
-  async handle(dto: EvolutionEventDto): Promise<InboundMessage | null> {
+  async handle(dto: WhatsAppEventDto): Promise<InboundMessage | null> {
     if (dto.event === 'connection.update') {
       await this.connectionStateService.handleConnectionUpdate(dto.data.state);
       return null;
@@ -211,7 +211,7 @@ export class WebhookService {
 
     // Enqueue onto the execution queue (D4/D5 seam). jobId is defense-in-depth;
     // the Redis idemp: claim above is the AC-mandated, tested dedup mechanism.
-    // F9 fix: compensating rollback on failure so Evolution's retry can re-claim.
+    // F9 fix: compensating rollback on failure so the provider's retry can re-claim.
     try {
       await this.executionQueue.add(
         PROCESS_INBOUND_JOB_NAME,

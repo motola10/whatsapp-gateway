@@ -16,7 +16,7 @@ import type { ProcessInboundJob } from './process-inbound.job';
 const CATCH_UP_WINDOW_S = 10 * 60;
 const CATCH_UP_LIMIT = 50;
 
-interface EvoMsg {
+interface WhatsAppMsg {
   key?: {
     id?: string;
     remoteJid?: string;
@@ -41,7 +41,7 @@ export class CatchUpService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    const { apiUrl, apiKey } = this.config.get('evolution', { infer: true });
+    const { apiUrl, apiKey } = this.config.get('whatsapp', { infer: true });
     const allowedGroupJids = this.config.get('allowedGroupJids', {
       infer: true,
     });
@@ -91,11 +91,11 @@ export class CatchUpService implements OnApplicationBootstrap {
           });
           if (!res.ok) throw new Error(`findMessages HTTP ${res.status}`);
           const raw = (await res.json()) as {
-            messages?: EvoMsg[] | { records?: EvoMsg[] };
+            messages?: WhatsAppMsg[] | { records?: WhatsAppMsg[] };
           };
-          const records: EvoMsg[] = Array.isArray(raw.messages)
+          const records: WhatsAppMsg[] = Array.isArray(raw.messages)
             ? raw.messages
-            : ((raw.messages as { records?: EvoMsg[] })?.records ?? []);
+            : ((raw.messages as { records?: WhatsAppMsg[] })?.records ?? []);
 
           for (const m of records) {
             if ((m.messageTimestamp ?? 0) < sinceTs) continue;

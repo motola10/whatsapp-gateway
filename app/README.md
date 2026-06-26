@@ -59,4 +59,4 @@ The server binds `0.0.0.0` (required so the reverse proxy / container can reach 
 - **Validation:** `class-validator` / `class-transformer` via a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`).
 - **Tests:** Jest (unit + e2e).
 
-Coming in later stories: typed config + startup secrets validation (1.2), structured no-PII logging (1.3), the Evolution webhook ingress + allowlist gate + Redis idempotency (1.5–1.7), and the Claude agent loop (Epic 2). The authoritative design lives in `../_bmad-output/planning-artifacts/architecture.md` and `../_bmad-output/project-context.md`.
+Coming in later stories: typed config + startup secrets validation (1.2), structured no-PII logging (1.3), the WhatsApp provider webhook ingress + allowlist gate + Redis idempotency (1.5–1.7), and the Claude agent loop (Epic 2). The authoritative design lives in `../_bmad-output/planning-artifacts/architecture.md` and `../_bmad-output/project-context.md`.

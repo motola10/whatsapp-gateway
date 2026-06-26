@@ -20,7 +20,7 @@ export class SendService {
     const jid = this.resolver.resolve(recipient);
     if (jid === null) return null;
 
-    const instance = this.config.get('evolutionInstanceName', { infer: true });
+    const instance = this.config.get('whatsappInstanceName', { infer: true });
     await this.outbound.enqueueProactiveSend(
       jid,
       text,

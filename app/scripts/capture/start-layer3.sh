@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Epic 1 Layer 3 smoke test — registers the per-instance Evolution webhook
+# Epic 1 Layer 3 smoke test — registers the per-instance WhatsApp API webhook
 # pointing at the local Nest app (host.docker.internal:3000) with the shared
 # secret header, then fetches the pairing QR so you can scan with the spare phone.
 #
 # Prereqs:
-#   1. Evolution compose stack running:
-#      docker compose -f app/deploy/docker-compose.dev.yml up postgres redis evolution-api -d
+#   1. WhatsApp provider compose stack running:
+#      docker compose -f app/deploy/docker-compose.dev.yml up postgres redis whatsapp-provider -d
 #   2. Nest-app Redis running:
 #      docker run -d --name wa-gateway-redis-layer3 -p 6380:6379 redis:7-alpine ...
 #   3. Nest app started (see agent output for the inline env-var command)
@@ -16,8 +16,8 @@
 # =============================================================================
 set -euo pipefail
 
-BASE="${EVOLUTION_BASE:-http://localhost:8080}"
-KEY="${EVOLUTION_API_KEY:-spike-1-4-local-dev-key}"
+BASE="${WHATSAPP_PROVIDER_BASE:-http://localhost:8080}"
+KEY="${WHATSAPP_API_KEY:-spike-1-4-local-dev-key}"
 INST="${INSTANCE:-spike}"
 NEST_SECRET="${WEBHOOK_SECRET:-layer3-test-secret-01234567890}"
 NEST_URL="http://host.docker.internal:3000/v1/webhook"
@@ -25,11 +25,11 @@ QR_PNG="${TMPDIR:-/tmp}/wa-qr-layer3.png"
 
 say() { printf '\n\033[1;36m%s\033[0m\n' "$*"; }
 
-say "1/4 Waiting for Evolution at $BASE ..."
+say "1/4 Waiting for WhatsApp provider at $BASE ..."
 for i in $(seq 1 30); do
   if curl -s -m 5 -o /dev/null -w '%{http_code}' "$BASE/" 2>/dev/null | grep -q 200; then break; fi
   sleep 2
-  [ "$i" = 30 ] && { echo "Evolution not responding — is the stack up?"; exit 1; }
+  [ "$i" = 30 ] && { echo "WhatsApp provider not responding — is the stack up?"; exit 1; }
 done
 
 say "2/4 (Re)creating QR-mode instance '$INST' ..."
@@ -76,7 +76,7 @@ for i in $(seq 1 40); do
   ' 2>/dev/null; then ok=1; break; fi
   sleep 2
 done
-[ -z "$ok" ] && { echo "   Could not fetch QR — check: docker compose -f app/deploy/docker-compose.dev.yml logs evolution-api"; exit 1; }
+[ -z "$ok" ] && { echo "   Could not fetch QR — check: docker compose -f app/deploy/docker-compose.dev.yml logs whatsapp-provider"; exit 1; }
 
 command -v open >/dev/null && open "$QR_PNG" || echo "   QR saved to $QR_PNG — open it manually"
 

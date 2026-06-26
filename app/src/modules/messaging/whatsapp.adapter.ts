@@ -15,14 +15,14 @@ import { MessagingProvider } from './messaging.provider.port';
 import { OUTBOUND_QUEUE } from '../queue/queue.constants';
 
 /**
- * ACL boundary (D1): the only file allowed to know Evolution's REST shape.
+ * ACL boundary (D1): the only file allowed to know the WhatsApp API provider's REST shape.
  * No service or controller may import this class directly — use MESSAGING_PROVIDER.
  * NFR-6: never log jid, text, or any message content.
  */
 
 export class CircuitOpenError extends Error {
   constructor() {
-    super('Evolution circuit-breaker is OPEN');
+    super('WhatsApp API circuit-breaker is OPEN');
     this.name = 'CircuitOpenError';
   }
 }
@@ -31,10 +31,10 @@ const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
 @Injectable()
-export class EvolutionAdapter
+export class WhatsAppAdapter
   implements MessagingProvider, OnApplicationBootstrap, OnModuleDestroy
 {
-  private readonly logger = new Logger(EvolutionAdapter.name);
+  private readonly logger = new Logger(WhatsAppAdapter.name);
 
   private cbState: 'closed' | 'open' | 'half_open' = 'closed';
   private cbFailures = 0;
@@ -54,7 +54,7 @@ export class EvolutionAdapter
    * in-memory: after a restart while the circuit was OPEN, this adapter boots
    * CLOSED while the outbound queue stays paused, with nothing to resume it. On
    * bootstrap (after all modules — including QueueModule — are initialized), resume
-   * a queue that is paused. If Evolution is still down the breaker re-trips
+   * a queue that is paused. If the WhatsApp provider is still down the breaker re-trips
    * naturally on the next send. (Resolves the restart-stuck review finding.)
    */
   async onApplicationBootstrap(): Promise<void> {
@@ -62,11 +62,11 @@ export class EvolutionAdapter
       const queue = this.getQueue();
       if (await queue.isPaused()) {
         await queue.resume();
-        this.logger.warn({ event: 'evolution.circuit.boot_reconcile_resumed' });
+        this.logger.warn({ event: 'whatsapp.circuit.boot_reconcile_resumed' });
       }
     } catch (err) {
       this.logger.warn({
-        event: 'evolution.circuit.boot_reconcile_failed',
+        event: 'whatsapp.circuit.boot_reconcile_failed',
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -77,7 +77,7 @@ export class EvolutionAdapter
   }
 
   async sendText(jid: string, text: string, instance: string): Promise<void> {
-    const cfg = this.configService.get('evolution', { infer: true });
+    const cfg = this.configService.get('whatsapp', { infer: true });
 
     // Circuit-breaker: OPEN — fast-fail unless the reset window has elapsed.
     // The self-arming timer normally drives OPEN→HALF_OPEN; this inline check is
@@ -86,7 +86,7 @@ export class EvolutionAdapter
       const elapsed = Date.now() - (this.cbOpenedAt ?? 0);
       if (elapsed >= cfg.cbResetTimeoutMs) {
         this.cbState = 'half_open';
-        this.logger.log({ event: 'evolution.circuit.half_open' });
+        this.logger.log({ event: 'whatsapp.circuit.half_open' });
       } else {
         throw new CircuitOpenError();
       }
@@ -95,7 +95,7 @@ export class EvolutionAdapter
     const wasHalfOpen = this.cbState === 'half_open';
     const url = `${cfg.apiUrl}/message/sendText/${instance}`;
     // A HALF_OPEN probe is a SINGLE attempt — no retry loop. Retrying a probe
-    // would burn calls and backoff against a still-down Evolution and slow the
+    // would burn calls and backoff against a still-down provider and slow the
     // OPEN re-trip. (Resolves the full-retry-loop-probe review finding.)
     const retries = wasHalfOpen ? 0 : cfg.maxRetries;
 
@@ -116,7 +116,7 @@ export class EvolutionAdapter
           const rawBody = await response.text().catch(() => '');
           const truncated = rawBody.slice(0, 200);
           throw new Error(
-            `Evolution sendText failed: HTTP ${response.status} — ${truncated}`,
+            `WhatsApp sendText failed: HTTP ${response.status} — ${truncated}`,
           );
         }
 
@@ -137,17 +137,17 @@ export class EvolutionAdapter
     }
 
     // All retries exhausted
-    await this.onEvolutionFailure(wasHalfOpen);
+    await this.onSendFailure(wasHalfOpen);
     throw lastError;
   }
 
-  private async onEvolutionFailure(wasHalfOpen: boolean): Promise<void> {
+  private async onSendFailure(wasHalfOpen: boolean): Promise<void> {
     this.cbFailures++;
-    const cfg = this.configService.get('evolution', { infer: true });
+    const cfg = this.configService.get('whatsapp', { infer: true });
 
     if (wasHalfOpen) {
       this.openCircuit();
-      this.logger.warn({ event: 'evolution.circuit.probe_failed' });
+      this.logger.warn({ event: 'whatsapp.circuit.probe_failed' });
       await this.pauseQueue();
       this.armProbe(cfg.cbResetTimeoutMs);
       return;
@@ -156,10 +156,10 @@ export class EvolutionAdapter
     if (this.cbState === 'closed' && this.cbFailures >= cfg.cbThreshold) {
       this.openCircuit();
       this.logger.warn({
-        event: 'evolution.circuit.opened',
+        event: 'whatsapp.circuit.opened',
         failures: this.cbFailures,
       });
-      this.operatorHealthService.markDegraded('evolution_circuit_open');
+      this.operatorHealthService.markDegraded('whatsapp_circuit_open');
       await this.pauseQueue();
       this.armProbe(cfg.cbResetTimeoutMs);
     }
@@ -198,9 +198,9 @@ export class EvolutionAdapter
   private async enterHalfOpen(): Promise<void> {
     if (this.cbState !== 'open') return;
     this.cbState = 'half_open';
-    this.logger.log({ event: 'evolution.circuit.half_open' });
+    this.logger.log({ event: 'whatsapp.circuit.half_open' });
     // Resume so the worker picks up the next job as the probe. With outbound
-    // concurrency=1, exactly one job probes; on failure onEvolutionFailure
+    // concurrency=1, exactly one job probes; on failure onSendFailure
     // re-pauses before the next job can start.
     await this.resumeQueue();
   }
@@ -210,8 +210,8 @@ export class EvolutionAdapter
     this.cbState = 'closed';
     this.cbFailures = 0;
     this.cbOpenedAt = null;
-    this.logger.log({ event: 'evolution.circuit.closed' });
-    this.operatorHealthService.clearDegraded('evolution_circuit_open');
+    this.logger.log({ event: 'whatsapp.circuit.closed' });
+    this.operatorHealthService.clearDegraded('whatsapp_circuit_open');
     if (this.operatorHealthService.getState().healthy) {
       await this.resumeQueue();
     }
@@ -228,7 +228,7 @@ export class EvolutionAdapter
       await this.getQueue().pause();
     } catch (err) {
       this.logger.warn({
-        event: 'evolution.circuit.queue_pause_failed',
+        event: 'whatsapp.circuit.queue_pause_failed',
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -239,7 +239,7 @@ export class EvolutionAdapter
       await this.getQueue().resume();
     } catch (err) {
       this.logger.warn({
-        event: 'evolution.circuit.queue_resume_failed',
+        event: 'whatsapp.circuit.queue_resume_failed',
         error: err instanceof Error ? err.message : String(err),
       });
     }

@@ -18,7 +18,7 @@ How to deploy, configure, and operate the MVP WhatsApp→Claude Code gateway so 
 
 * **A spare WhatsApp number** — never your main number (ban risk).
 * **Claude Code credentials** available to the gateway (see §4 — this is a real gotcha for containers).
-* **Docker + Docker Compose** (for Evolution + Redis, and the production stack).
+* **Docker + Docker Compose** (for WhatsApp provider + Redis, and the production stack).
 * **Production only:** a VPS + a domain pointed at it (for Caddy automatic TLS).
 
 ---
@@ -30,10 +30,10 @@ How to deploy, configure, and operate the MVP WhatsApp→Claude Code gateway so 
 | Variable | Purpose |
 | :--- | :--- |
 | `PROJECT_CWD` | Absolute path to the target git repo the agent operates on |
-| `ALLOWED_JIDS` | Comma-separated sender jids allowed to use the agent (verbatim, as Evolution reports them) |
+| `ALLOWED_JIDS` | Comma-separated sender jids allowed to use the agent (verbatim, as WhatsApp provider reports them) |
 | `WEBHOOK_SECRET` | Shared secret for the inbound webhook guard (≥16 chars) |
-| `EVOLUTION_API_URL` | Evolution base URL (`http://localhost:8080` host mode / `http://evolution-api:8080` prod) |
-| `EVOLUTION_API_KEY` | Must match Evolution's `AUTHENTICATION_API_KEY` |
+| `WHATSAPP_API_URL` | WhatsApp provider base URL (`http://localhost:8080` host mode / `http://whatsapp-provider:8080` prod) |
+| `WHATSAPP_API_KEY` | Must match WhatsApp provider's `AUTHENTICATION_API_KEY` |
 | `REDIS_URL` | `redis://localhost:6379` host mode / `redis://redis:6379` prod |
 | `SESSION_IDLE_TTL_SECONDS` | Session idle eviction (default `3600` = 1h) |
 | `APPROVAL_TIMEOUT_SECONDS` | Window to reply `/approve` (default `300`; bump to `600` for manual phone tests) |
@@ -71,12 +71,12 @@ bash app/deploy/gateway.sh down dev    # stop gateway process + wa-gateway-redis
 Manual steps (what the script automates — use this if you need to run a step individually):
 
 ```bash
-# 1. Evolution (holds the WhatsApp connection) + Postgres + Redis
+# 1. WhatsApp provider (holds the WhatsApp connection) + Postgres + Redis
 docker compose -f app/deploy/docker-compose.dev.yml up -d
 docker start wa-gateway-redis          # gateway's own Redis on :6379
 
-# 2. Fill app/.env (PROJECT_CWD, ALLOWED_JIDS, WEBHOOK_SECRET, EVOLUTION_API_URL=http://localhost:8080,
-#    EVOLUTION_API_KEY, REDIS_URL=redis://localhost:6379). Claude creds via ~/.claude.
+# 2. Fill app/.env (PROJECT_CWD, ALLOWED_JIDS, WEBHOOK_SECRET, WHATSAPP_API_URL=http://localhost:8080,
+#    WHATSAPP_API_KEY, REDIS_URL=redis://localhost:6379). Claude creds via ~/.claude.
 
 # 3. Build + run the gateway
 cd app && pnpm install --frozen-lockfile && pnpm run build
@@ -91,21 +91,21 @@ Then pair + register the webhook (§7) using `http://host.docker.internal:3000/v
 
 Use `build-bundle.sh` (repo root) + `app/deploy/bundle-deploy.sh` instead of Path A when the gateway will run on a **different machine** than the one with the target repo's checkout. `build-bundle.sh` builds locally and assembles `deploy-bundle/` (no `node_modules` — pnpm's symlinks don't survive a cross-machine copy; `deploy.sh up` installs fresh via `npm install --omit=dev` on first run instead). Copy `deploy-bundle/` to the target, `cp .env.sample .env` and fill it in, then `./deploy.sh up` / `./deploy.sh down`.
 
-> Two gotchas hit live deploying to a WSL2 target: **(1)** `NODE_ENV` must be `production` — `development` triggers pino's `pino-pretty` transport, a devDependency `--omit=dev` never installs, crashing the process on boot. `.env.sample` now defaults to `production`. **(2)** `host.docker.internal` in the webhook URL (§7) didn't route back into the bare host-mode process — Evolution could resolve the name but the gateway never received the call. Fix: get the container's bridge gateway IP instead and use that in the webhook URL: `docker exec <evolution-container> ip route | grep default`. That IP isn't guaranteed stable across a `docker compose down`/`up` that recreates the network — re-check and re-register if webhooks silently stop arriving.
+> Two gotchas hit live deploying to a WSL2 target: **(1)** `NODE_ENV` must be `production` — `development` triggers pino's `pino-pretty` transport, a devDependency `--omit=dev` never installs, crashing the process on boot. `.env.sample` now defaults to `production`. **(2)** `host.docker.internal` in the webhook URL (§7) didn't route back into the bare host-mode process — WhatsApp provider could resolve the name but the gateway never received the call. Fix: get the container's bridge gateway IP instead and use that in the webhook URL: `docker exec <whatsapp-provider-container> ip route | grep default`. That IP isn't guaranteed stable across a `docker compose down`/`up` that recreates the network — re-check and re-register if webhooks silently stop arriving.
 
 ---
 
 ## 6. Deploy — Path B: production VPS (unattended)
 
-Uses the committed `app/deploy/docker-compose.yml` (5 services: gateway, Evolution v2.3.7 digest-pinned, Redis, Postgres, Caddy) — only Caddy binds host 80/443; `restart: always` + healthchecks on all.
+Uses the committed `app/deploy/docker-compose.yml` (5 services: gateway, WhatsApp provider v2.3.7 digest-pinned, Redis, Postgres, Caddy) — only Caddy binds host 80/443; `restart: always` + healthchecks on all.
 
-> **Verification status:** Path A (host mode) was live-tested end-to-end on real WhatsApp. Path B has been validated in parts — compose config + interpolation, Evolution healthcheck → `healthy`, the `PROJECT_CWD` bind-mount, and the password single-source — but the **full production bring-up (gateway image build, Caddy TLS issuance, agent running inside the container) has not yet been run end-to-end.** Treat the first prod deploy as a shakedown; confirm `ANTHROPIC_API_KEY` (§4) and watch all services reach `(healthy)`.
+> **Verification status:** Path A (host mode) was live-tested end-to-end on real WhatsApp. Path B has been validated in parts — compose config + interpolation, WhatsApp provider healthcheck → `healthy`, the `PROJECT_CWD` bind-mount, and the password single-source — but the **full production bring-up (gateway image build, Caddy TLS issuance, agent running inside the container) has not yet been run end-to-end.** Treat the first prod deploy as a shakedown; confirm `ANTHROPIC_API_KEY` (§4) and watch all services reach `(healthy)`.
 
 | File | Set |
 | :--- | :--- |
 | `app/deploy/.env` | `POSTGRES_PASSWORD=...` and `PROJECT_CWD=/abs/path/to/project` (compose-interpolation file — NOT a container env_file) |
 | `app/.env` | prod values (service-name URLs) **plus `ANTHROPIC_API_KEY`** (§4) |
-| `app/deploy/evolution/.env` | `AUTHENTICATION_API_KEY` (the DB URI is auto-injected from `POSTGRES_PASSWORD`) |
+| `app/deploy/whatsapp-provider/.env` | `AUTHENTICATION_API_KEY` (the DB URI is auto-injected from `POSTGRES_PASSWORD`) |
 | `Caddyfile` | replace `example.com` with your real domain |
 
 **Recommended: `app/deploy/gateway.sh`** — thin wrapper around the same two commands below, plus a fail-fast guard for the three required env files. Not separately live-verified beyond syntax (see verification status above — needs a real VPS/domain run):
@@ -123,7 +123,7 @@ docker compose -f app/deploy/docker-compose.yml up -d
 docker compose -f app/deploy/docker-compose.yml ps   # wait for all (healthy)
 ```
 
-> `POSTGRES_PASSWORD` is a single source of truth: it drives both Postgres and Evolution's DB connection. Put it only in `app/deploy/.env`. An unset value fails fast (`up` aborts).
+> `POSTGRES_PASSWORD` is a single source of truth: it drives both Postgres and WhatsApp provider's DB connection. Put it only in `app/deploy/.env`. An unset value fails fast (`up` aborts).
 
 ---
 
@@ -131,20 +131,20 @@ docker compose -f app/deploy/docker-compose.yml ps   # wait for all (healthy)
 
 > **Not actually one-time — two distinct failure modes to check after any re-pair:**
 >
-> 1. **Missing webhook (new instance).** Re-pairing (re-scanning the QR after a disconnect/logout) can create a **new Evolution instance with a new name** — webhook config does not carry over from the old instance. Symptom: gateway receives **no inbound POSTs at all**. Check: `curl -H "apikey: $EVOLUTION_API_KEY" http://localhost:8080/instance/fetchInstances` for the current instance name and `connectionStatus`, then `curl -H "apikey: $EVOLUTION_API_KEY" http://localhost:8080/webhook/find/<instance>` — `null` means re-run the registration below against the new name. Seen live: the same gateway went through instance names `spike` → `wa-ito` → `wg-ito` across three re-pairs in one session.
+> 1. **Missing webhook (new instance).** Re-pairing (re-scanning the QR after a disconnect/logout) can create a **new WhatsApp provider instance with a new name** — webhook config does not carry over from the old instance. Symptom: gateway receives **no inbound POSTs at all**. Check: `curl -H "apikey: $WHATSAPP_API_KEY" http://localhost:8080/instance/fetchInstances` for the current instance name and `connectionStatus`, then `curl -H "apikey: $WHATSAPP_API_KEY" http://localhost:8080/webhook/find/<instance>` — `null` means re-run the registration below against the new name. Seen live: the same gateway went through instance names `spike` → `wa-ito` → `wg-ito` across three re-pairs in one session.
 > 2. **Wrong secret (webhook exists, but rejected).** `webhook/find/<instance>` returns a config, but its `headers.x-webhook-secret` doesn't match the current `WEBHOOK_SECRET` in `.env` — e.g. `.env` still has the `.env.sample` placeholder `replace-with-a-long-random-secret`, or the secret was rotated on one side only. Symptom: gateway logs show `401` on every inbound POST — the request *arrives*, it just fails the guard. Fix: either edit `.env`'s `WEBHOOK_SECRET` to match what's already registered, or re-run the registration below with the value you want and restart the gateway so it picks up the same value.
 
-* **Pair (host mode):** open `http://localhost:8080/manager` (Evolution Manager UI — bare `http://localhost:8080` only returns a JSON welcome message, not the UI), scan the QR with the spare phone.
-* **Pair (production):** Evolution's 8080 is bound loopback-only — SSH-tunnel it: `ssh -L 8080:127.0.0.1:8080 <vps>`, then open `http://localhost:8080/manager` and scan.
+* **Pair (host mode):** open `http://localhost:8080/manager` (WhatsApp provider Manager UI — bare `http://localhost:8080` only returns a JSON welcome message, not the UI), scan the QR with the spare phone.
+* **Pair (production):** WhatsApp provider's 8080 is bound loopback-only — SSH-tunnel it: `ssh -L 8080:127.0.0.1:8080 <vps>`, then open `http://localhost:8080/manager` and scan.
 * **Register the webhook** (run where `localhost:8080` is reachable — the host in either mode):
 
 ```bash
 curl -X POST http://localhost:8080/webhook/set/<instance> \
-  -H "apikey: $EVOLUTION_API_KEY" -H "Content-Type: application/json" \
+  -H "apikey: $WHATSAPP_API_KEY" -H "Content-Type: application/json" \
   -d '{"webhook":{"url":"https://<domain>/v1/webhook","enabled":true,"headers":{"x-webhook-secret":"<value-of-WEBHOOK_SECRET-in-app/.env>"},"events":["MESSAGES_UPSERT","CONNECTION_UPDATE"]}}'
 ```
 
-> `WEBHOOK_GLOBAL_*` env vars are unreliable — **per-instance registration is the only reliable path.** `enabled:true` is required — Evolution 400s without it. `headers` is how `WEBHOOK_SECRET` (§3) actually reaches the gateway's guard; omit it and every webhook call gets a 401. Use `host.docker.internal` in the url for host mode, `https://<domain>` for production — but see §5b if that doesn't route through on your target machine.
+> `WEBHOOK_GLOBAL_*` env vars are unreliable — **per-instance registration is the only reliable path.** `enabled:true` is required — WhatsApp provider 400s without it. `headers` is how `WEBHOOK_SECRET` (§3) actually reaches the gateway's guard; omit it and every webhook call gets a 401. Use `host.docker.internal` in the url for host mode, `https://<domain>` for production — but see §5b if that doesn't route through on your target machine.
 
 ---
 
@@ -180,11 +180,11 @@ curl -X POST http://localhost:8080/webhook/set/<instance> \
 | :--- | :--- |
 | **Idempotency (D10)** | A redelivered message (same provider id) is dropped (`webhook.duplicate`) — one turn, one reply |
 | **WhatsApp link down (3.3)** | `connection.update` non-`open` → degrade + **pause outbound queue**; `open` → resume |
-| **Evolution down (3.2)** | Circuit breaker opens after 5 failures → pause outbound + self-probe every 30s → close + flush on recovery |
+| **WhatsApp provider down (3.2)** | Circuit breaker opens after 5 failures → pause outbound + self-probe every 30s → close + flush on recovery |
 | **Hard crash (3.4)** | Job stuck `processing` is re-driven on restart (stalled-job recovery); idempotency prevents a double-send → exactly-once |
 | **Health** | `/v1/health/live` (no deps), `/v1/health/ready` (Redis + operator health), heartbeat log every 60s reporting `ok`/`degraded` |
 
-> **Known limitation:** during a prolonged Evolution outage, replies whose BullMQ `attempts:3` exhaust *before* the breaker pauses the queue land in `bull:outbound:failed` and are **lost** (sender gets no reply). Only still-pending jobs flush on recovery. Tracked in `deferred-work.md`.
+> **Known limitation:** during a prolonged WhatsApp provider outage, replies whose BullMQ `attempts:3` exhaust *before* the breaker pauses the queue land in `bull:outbound:failed` and are **lost** (sender gets no reply). Only still-pending jobs flush on recovery. Tracked in `deferred-work.md`.
 
 ---
 
@@ -195,7 +195,7 @@ curl -X POST http://localhost:8080/webhook/set/<instance> \
 | Liveness | `curl localhost:3000/v1/health/live` |
 | Readiness (Redis + WA link) | `curl localhost:3000/v1/health/ready` (503 when degraded) |
 | Watch for "process dead" | grep gateway logs for the 60s `heartbeat` event; its absence = process down |
-| Backup Evolution DB | `bash app/deploy/backup.sh` → timestamped `.sql.gz` (run while stack is up) |
+| Backup WhatsApp provider DB | `bash app/deploy/backup.sh` → timestamped `.sql.gz` (run while stack is up) |
 | Connection state | `curl -H "apikey: $KEY" localhost:8080/instance/connectionState/<instance>` |
 
 ---
@@ -219,7 +219,7 @@ curl -X POST http://localhost:8080/webhook/set/<instance> \
 | Webhook 404 | Missing `/v1` prefix in the registered url |
 | Agent turn fails (container) | Missing Claude credentials — set `ANTHROPIC_API_KEY` (§4) |
 | `inbound.job.failed`: "Claude Code native binary ... failed to launch" (musl/glibc mismatch) | Seen on WSL2 hosts — the SDK's bundled native binary doesn't match the host's libc. Fix: set `AGENT_EXECUTABLE_PATH` in `.env` to a working system `claude` install (`which claude`) |
-| Reply not delivered | Evolution instance not `open` (re-pair), or circuit breaker open (check `/v1/health/ready`) |
+| Reply not delivered | WhatsApp provider instance not `open` (re-pair), or circuit breaker open (check `/v1/health/ready`) |
 | Agent "remembers" stale context | Resumed session — `DEL route:<jid>` to start fresh |
 | Stack won't come up (prod) | `POSTGRES_PASSWORD` unset in `app/deploy/.env` (fail-fast guard) |
 
@@ -230,7 +230,7 @@ curl -X POST http://localhost:8080/webhook/set/<instance> \
 * **No multi-project / session switching** from one number (Epic 6).
 * **No proactive/scheduled sending** (Epic 5).
 * **Agent credentials not wired** into the container stack — set `ANTHROPIC_API_KEY` manually (§4).
-* **Pre-trip outbound reply loss** during a long Evolution outage (§10).
+* **Pre-trip outbound reply loss** during a long WhatsApp provider outage (§10).
 
 ---
 
@@ -245,10 +245,10 @@ Three things learned operating this gateway against a real WhatsApp account (202
 
 > **Rule:** Never run `WEBHOOK_GLOBAL_*` + a generic capture listener past the lifetime of the spike that needed it. Per-instance webhook registration (§7) is the only delivery path that should run long-term.
 
-### 15.2 When Evolution's payload 400s after a version bump, read the vendored image — don't capture live traffic
+### 15.2 When WhatsApp provider's payload 400s after a version bump, read the vendored image — don't capture live traffic
 
-* **Symptom:** after a `connecting` → `open` reconnect, the `connection.update` webhook 400'd. The gateway never learned the link recovered, `operator_health` stayed `degraded`/`wa_link_down`, the outbound queue stayed paused, and replies sat enqueued (`outbound.enqueued`/`turn.done` logged, no `outbound.sent`) even though Evolution's own `connectionState` already reported `open`.
-* **Root cause:** Evolution v2.3.7's `connection.update: "open"` payload is `{instance, wuid, profileName, profilePictureUrl, state, statusReason}`. `profileName` is new and wasn't declared on `EvolutionEventDataDto`, so the global `ValidationPipe` (`forbidNonWhitelisted: true`) rejected it.
+* **Symptom:** after a `connecting` → `open` reconnect, the `connection.update` webhook 400'd. The gateway never learned the link recovered, `operator_health` stayed `degraded`/`wa_link_down`, the outbound queue stayed paused, and replies sat enqueued (`outbound.enqueued`/`turn.done` logged, no `outbound.sent`) even though WhatsApp provider's own `connectionState` already reported `open`.
+* **Root cause:** WhatsApp provider v2.3.7's `connection.update: "open"` payload is `{instance, wuid, profileName, profilePictureUrl, state, statusReason}`. `profileName` is new and wasn't declared on `WhatsAppEventDataDto`, so the global `ValidationPipe` (`forbidNonWhitelisted: true`) rejected it.
 * **What `wuid` / `profileName` / `sender` actually identify:** all three describe the gateway's **own paired number** — `connection.update` is about the link itself, not a conversation with someone else, so there's no "other party" to report.
 
   | Field | Location | What it is | Source |
@@ -258,14 +258,14 @@ Three things learned operating this gateway against a real WhatsApp account (202
   | `sender` | top-level envelope | Duplicates `wuid` — same own-account number, repeated as envelope metadata | confirmed in `connection-update.json` fixture: `data.wuid` === top-level `sender` |
 
   Don't confuse this with `messages.upsert`, where the analogous fields (`data.key.remoteJid`, `data.pushName`) identify the **other party** — the chat partner who sent that message, not the bot itself.
-* **How it was found — without capturing live PII:** `docker cp` the relevant compiled service file out of the pinned `evolution-api` image and grep it for the webhook-sending call:
+* **How it was found — without capturing live PII:** `docker cp` the relevant compiled service file out of the pinned `whatsapp-provider` image and grep it for the webhook-sending call:
 
 ```bash
-docker cp <evolution-container>:/evolution/dist/api/integrations/channel/whatsapp/whatsapp.baileys.service.js /tmp/baileys.service.js
+docker cp <whatsapp-provider-container>:/app/dist/api/integrations/channel/whatsapp/whatsapp.baileys.service.js /tmp/baileys.service.js
 grep -oE 'sendDataWebhook\("connection\.update",\{[^}]{0,400}' /tmp/baileys.service.js
 ```
 
-* **Fix:** declared `profileName?: string` on `EvolutionEventDataDto`, refreshed the stale fixture, ran `webhook.e2e-spec.ts` as the regression check, then rebuilt + restarted the gateway — boot-time reconcile detected Evolution was already `open` and flushed the stuck replies immediately.
+* **Fix:** declared `profileName?: string` on `WhatsAppEventDataDto`, refreshed the stale fixture, ran `webhook.e2e-spec.ts` as the regression check, then rebuilt + restarted the gateway — boot-time reconcile detected WhatsApp provider was already `open` and flushed the stuck replies immediately.
 
 > **Rule:** Don't stand up a new HTTP listener to capture a live payload for diagnosis — that recreates the exact pattern from §15.1, and Claude Code's own auto-mode permission classifier will block it as a recognized PII-leak shape. Reading the vendored, digest-pinned image's own compiled JS is faster, safer, and needs no live traffic.
 
@@ -287,7 +287,7 @@ grep -oE 'sendDataWebhook\("connection\.update",\{[^}]{0,400}' /tmp/baileys.serv
 | Cross-machine bundle builder | `build-bundle.sh` |
 | Bundle up/down script (source) | `app/deploy/bundle-deploy.sh` |
 | Production stack | `app/deploy/docker-compose.yml` |
-| Dev stack (Evolution + Redis) | `app/deploy/docker-compose.dev.yml` |
+| Dev stack (WhatsApp provider + Redis) | `app/deploy/docker-compose.dev.yml` |
 | Env template | `app/.env.sample` |
 | TLS reverse-proxy | `app/deploy/Caddyfile` |
 | DB backup script | `app/deploy/backup.sh` |

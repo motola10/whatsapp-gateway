@@ -13,16 +13,16 @@ interface HttpRequest {
 }
 
 /**
- * Outer auth boundary for the Evolution webhook (NFR-4 / AC1).
+ * Outer auth boundary for the WhatsApp API provider webhook (NFR-4 / AC1).
  * Rejects before any DTO, mapping, or downstream work runs.
  * Comparison is constant-time: both sides are hashed to a fixed-length
  * SHA-256 digest before crypto.timingSafeEqual, so the check never leaks
  * the expected secret's byte-length via a short-circuit code path.
  * Header: x-webhook-secret.
  *
- * Evolution forwards this via its webhook `headers` config:
+ * The WhatsApp API provider forwards this via its webhook `headers` config:
  * POST /webhook/set/<instance> with `"headers":{"x-webhook-secret":"..."}`
- * in the body (confirmed against Evolution API docs and live-tested).
+ * in the body (confirmed against WhatsApp API provider docs and live-tested).
  */
 @Injectable()
 export class WebhookSecretGuard implements CanActivate {

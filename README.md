@@ -1,12 +1,12 @@
 # WhatsApp Gateway
 
-NestJS service that bridges WhatsApp (via Evolution API) to a Claude Code agentic loop. Inbound DMs or group @mentions become agent turns scoped to a configured git repo; the agent's response is returned over WhatsApp. Also supports outbound messaging — commanded, autonomous, or scheduled.
+NestJS service that bridges WhatsApp (via WhatsApp API provider) to a Claude Code agentic loop. Inbound DMs or group @mentions become agent turns scoped to a configured git repo; the agent's response is returned over WhatsApp. Also supports outbound messaging — commanded, autonomous, or scheduled.
 
 **Stack:** Node.js 22, NestJS 11 on Fastify, TypeScript (strict), pnpm, Jest, Docker
 
 ## What it does
 
-- Receives WhatsApp webhooks (Evolution API), validates sender allowlist
+- Receives WhatsApp webhooks (WhatsApp API provider), validates sender allowlist
 - Routes each message into a Claude Code agent session tied to a repo
 - Streams the agent's output back to WhatsApp
 - Supports scheduled/autonomous outbound messages via Redis queue

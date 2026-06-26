@@ -4,7 +4,7 @@
 # (env files, WhatsApp pairing, webhook registration); see the guideline.
 #
 # Usage:
-#   gateway.sh up dev     # Evolution+Postgres+Redis containers + gateway built & run in background
+#   gateway.sh up dev     # WhatsApp provider+Postgres+Redis containers + gateway built & run in background
 #   gateway.sh down dev   # stop gateway process + wa-gateway-redis + dev compose stack
 #   gateway.sh up prod    # docker compose -f docker-compose.yml up -d, wait for healthy
 #   gateway.sh down prod  # docker compose -f docker-compose.yml down
@@ -60,7 +60,7 @@ down_dev() {
 up_prod() {
   require_file "$APP_DIR/.env"
   require_file "$DEPLOY_DIR/.env"
-  require_file "$DEPLOY_DIR/evolution/.env"
+  require_file "$DEPLOY_DIR/whatsapp-provider/.env"
 
   docker compose -f "$PROD_COMPOSE" up -d
   docker compose -f "$PROD_COMPOSE" ps

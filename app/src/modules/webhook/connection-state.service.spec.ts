@@ -13,7 +13,7 @@ function makeService(healthyState = true) {
     clearDegraded: jest.fn(),
     getState: jest.fn().mockReturnValue({
       healthy: healthyState,
-      conditions: healthyState ? [] : ['evolution_circuit_open'],
+      conditions: healthyState ? [] : ['whatsapp_circuit_open'],
     }),
   } as unknown as OperatorHealthService;
 
@@ -72,10 +72,10 @@ describe('ConnectionStateService — state: open with healthy system (AC2)', () 
 });
 
 // ---------------------------------------------------------------------------
-// AC4 — open while evolution_circuit_open still active: no resume
+// AC4 — open while whatsapp_circuit_open still active: no resume
 // ---------------------------------------------------------------------------
 
-describe('ConnectionStateService — state: open while evolution_circuit_open active (AC4)', () => {
+describe('ConnectionStateService — state: open while whatsapp_circuit_open active (AC4)', () => {
   it('calls clearDegraded but does NOT resume queue', async () => {
     const { svc, mockHealth, mockQueue } = makeService(false);
     await svc.handleConnectionUpdate('open');

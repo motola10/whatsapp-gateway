@@ -24,14 +24,14 @@ export class IdempotencyRepository {
   ): Promise<boolean> {
     // F10: ioredis RESP bulk-string encoding is safe for all characters (spaces,
     // colons, etc.) — the key is transmitted as a length-prefixed binary string,
-    // not parsed by whitespace. Evolution key.id values are hex-style in practice.
+    // not parsed by whitespace. Provider key.id values are hex-style in practice.
     const key = `idemp:${providerMsgId}`;
     const result = await this.redis.set(key, SEEN, 'EX', ttlSeconds, 'NX');
     return result === 'OK';
   }
 
   /**
-   * Compensating delete — removes the `seen` claim so that the next Evolution
+   * Compensating delete — removes the `seen` claim so that the next WhatsApp provider
    * redelivery can re-claim the key cleanly (F9 race fix: called only when
    * queue.add() throws after markSeenIfNew() succeeded).
    */

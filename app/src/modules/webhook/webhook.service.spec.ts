@@ -5,13 +5,13 @@ import { AuthorizationService } from '../authorization/authorization.service';
 import { IdempotencyService } from '../idempotency/idempotency.service';
 import { DEFAULT_PROJECT_ID } from '../queue/queue.constants';
 import { ProcessInboundJob } from '../queue/process-inbound.job';
-import { EvolutionEventDto } from './dto/evolution-event.dto';
+import { WhatsAppEventDto } from './dto/whatsapp-event.dto';
 import { WebhookService } from './webhook.service';
 import type { ApprovalService } from '../agent/approval.service';
 import type { ConnectionStateService } from './connection-state.service';
 
 // Minimal valid messages.upsert envelope (mirrors test/fixtures/messages-upsert.dm.json)
-const LID_UPSERT: EvolutionEventDto = {
+const LID_UPSERT: WhatsAppEventDto = {
   event: 'messages.upsert',
   instance: 'spike',
   data: {
@@ -28,7 +28,7 @@ const LID_UPSERT: EvolutionEventDto = {
 };
 
 // @s.whatsapp.net variant
-const PHONE_UPSERT: EvolutionEventDto = {
+const PHONE_UPSERT: WhatsAppEventDto = {
   event: 'messages.upsert',
   instance: 'spike',
   data: {
@@ -44,7 +44,7 @@ const PHONE_UPSERT: EvolutionEventDto = {
 };
 
 // Group sender
-const GROUP_UPSERT: EvolutionEventDto = {
+const GROUP_UPSERT: WhatsAppEventDto = {
   event: 'messages.upsert',
   instance: 'spike',
   data: {
@@ -61,7 +61,7 @@ const GROUP_UPSERT: EvolutionEventDto = {
 };
 
 // Group message with an @mention (mirrors test/fixtures/messages-upsert.group-mention.json)
-const GROUP_UPSERT_MENTIONED: EvolutionEventDto = {
+const GROUP_UPSERT_MENTIONED: WhatsAppEventDto = {
   event: 'messages.upsert',
   instance: 'spike',
   data: {
@@ -79,7 +79,7 @@ const GROUP_UPSERT_MENTIONED: EvolutionEventDto = {
 };
 
 // Group message with missing participant (defensive case)
-const GROUP_UPSERT_NO_PARTICIPANT: EvolutionEventDto = {
+const GROUP_UPSERT_NO_PARTICIPANT: WhatsAppEventDto = {
   event: 'messages.upsert',
   instance: 'spike',
   data: {
@@ -91,7 +91,7 @@ const GROUP_UPSERT_NO_PARTICIPANT: EvolutionEventDto = {
 };
 
 // connection.update — should be a no-op
-const CONN_UPDATE: EvolutionEventDto = {
+const CONN_UPDATE: WhatsAppEventDto = {
   event: 'connection.update',
   instance: 'spike',
   data: { state: 'open' },
@@ -199,7 +199,7 @@ describe('WebhookService', () => {
 
     it('returns empty string text for non-conversation messageType', async () => {
       const { svc } = makeService();
-      const dto: EvolutionEventDto = {
+      const dto: WhatsAppEventDto = {
         ...LID_UPSERT,
         data: { ...LID_UPSERT.data, messageType: 'imageMessage' },
       };
@@ -234,7 +234,7 @@ describe('WebhookService', () => {
 
     it('returns null for unknown event types', async () => {
       const { svc } = makeService();
-      const dto: EvolutionEventDto = { ...LID_UPSERT, event: 'qrcode.updated' };
+      const dto: WhatsAppEventDto = { ...LID_UPSERT, event: 'qrcode.updated' };
       expect(await svc.handle(dto)).toBeNull();
     });
   });
@@ -251,7 +251,7 @@ describe('WebhookService', () => {
 
     it('dispatches connection.update with undefined state when data.state is absent', async () => {
       const { svc, connectionStateSvc } = makeService();
-      const dto: EvolutionEventDto = {
+      const dto: WhatsAppEventDto = {
         event: 'connection.update',
         instance: 'spike',
         data: {},
@@ -280,7 +280,7 @@ describe('WebhookService', () => {
   describe('handle — messages.upsert with missing key (defensive)', () => {
     it('returns null when key is absent', async () => {
       const { svc } = makeService();
-      const dto: EvolutionEventDto = {
+      const dto: WhatsAppEventDto = {
         event: 'messages.upsert',
         instance: 'spike',
         data: {},
@@ -292,7 +292,7 @@ describe('WebhookService', () => {
   describe('handle — fromMe echo guard (W2)', () => {
     it('returns null for fromMe: true without calling auth or idempotency', async () => {
       const { svc, authSvc, idempotencySvc } = makeService();
-      const dto: EvolutionEventDto = {
+      const dto: WhatsAppEventDto = {
         ...LID_UPSERT,
         data: {
           ...LID_UPSERT.data,
@@ -310,7 +310,7 @@ describe('WebhookService', () => {
       const { svc } = makeService();
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { messageTimestamp: _, ...dataWithoutTs } = LID_UPSERT.data;
-      const dto: EvolutionEventDto = {
+      const dto: WhatsAppEventDto = {
         ...LID_UPSERT,
         data: dataWithoutTs,
       };
@@ -623,7 +623,7 @@ describe('WebhookService', () => {
 // Fake UUID for command matching
 const FAKE_UUID = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
 
-const APPROVE_CMD: EvolutionEventDto = {
+const APPROVE_CMD: WhatsAppEventDto = {
   event: 'messages.upsert',
   instance: 'spike',
   data: {
@@ -634,7 +634,7 @@ const APPROVE_CMD: EvolutionEventDto = {
   },
 };
 
-const DENY_CMD: EvolutionEventDto = {
+const DENY_CMD: WhatsAppEventDto = {
   event: 'messages.upsert',
   instance: 'spike',
   data: {

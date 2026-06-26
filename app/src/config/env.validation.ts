@@ -22,11 +22,11 @@ export const envSchema = z.object({
       /^rediss?:\/\/.+/,
       'must be a valid redis:// or rediss:// URL with host',
     ),
-  // Evolution API (WhatsApp transport — Stories 1.5 / 2.4).
-  EVOLUTION_API_URL: z
+  // WhatsApp API provider (WhatsApp transport — Stories 1.5 / 2.4).
+  WHATSAPP_API_URL: z
     .url('must be a valid URL')
     .refine((u) => /^https?:\/\//.test(u), 'must use http:// or https://'),
-  EVOLUTION_API_KEY: z.string().min(1, 'must not be empty'),
+  WHATSAPP_API_KEY: z.string().min(1, 'must not be empty'),
   // Allowlist of sender jids (comma-separated, verbatim — Story 1.6).
   // Empty = deny all (safe default). Include @lid strings as-is.
   ALLOWED_JIDS: z.string().default(''),
@@ -38,7 +38,7 @@ export const envSchema = z.object({
   GATEWAY_OWN_JID: z.string().default(''),
   // Filesystem path to the Project root that the agent's cwd will be scoped to (Story 2.3, D6).
   PROJECT_CWD: z.string().min(1, 'must not be empty').default(process.cwd()),
-  // Idempotency record TTL in seconds — must outlive an Evolution re-pair
+  // Idempotency record TTL in seconds — must outlive a provider re-pair
   // (Story 1.7, D10). Default 86400 (24h); exact duration is an open question.
   IDEMPOTENCY_TTL_SECONDS: z.coerce
     .number()
@@ -79,22 +79,22 @@ export const envSchema = z.object({
     .positive()
     .max(86_400)
     .default(60),
-  // Evolution resilience (Story 3.2, NFR-1) — per-call timeout, retry, circuit-breaker
-  EVOLUTION_TIMEOUT_MS: z.coerce
+  // WhatsApp API provider resilience (Story 3.2, NFR-1) — per-call timeout, retry, circuit-breaker
+  WHATSAPP_TIMEOUT_MS: z.coerce
     .number()
     .int()
     .min(100)
     .max(30_000)
     .default(5000),
-  EVOLUTION_MAX_RETRIES: z.coerce.number().int().min(0).max(10).default(3),
-  EVOLUTION_RETRY_BASE_MS: z.coerce
+  WHATSAPP_MAX_RETRIES: z.coerce.number().int().min(0).max(10).default(3),
+  WHATSAPP_RETRY_BASE_MS: z.coerce
     .number()
     .int()
     .min(100)
     .max(10_000)
     .default(500),
-  EVOLUTION_CB_THRESHOLD: z.coerce.number().int().min(1).max(100).default(5),
-  EVOLUTION_CB_RESET_TIMEOUT_MS: z.coerce
+  WHATSAPP_CB_THRESHOLD: z.coerce.number().int().min(1).max(100).default(5),
+  WHATSAPP_CB_RESET_TIMEOUT_MS: z.coerce
     .number()
     .int()
     .min(1000)
@@ -109,9 +109,9 @@ export const envSchema = z.object({
   // Proactive-send recipient aliases — label:jid pairs, comma-separated (Story 5.1).
   // Empty = no aliases (safe default). Format: alice:15551234567@s.whatsapp.net,grp:120363@g.us
   RECIPIENT_ALIASES: z.string().default(''),
-  // Evolution instance name for proactive sends (Story 5.2). Required — no default.
+  // WhatsApp API instance name for proactive sends (Story 5.2). Required — no default.
   // Matches the instance name that appears in inbound webhook payloads (dto.instance).
-  EVOLUTION_INSTANCE_NAME: z.string().min(1, 'must not be empty'),
+  WHATSAPP_INSTANCE_NAME: z.string().min(1, 'must not be empty'),
 });
 
 export type Env = z.infer<typeof envSchema>;

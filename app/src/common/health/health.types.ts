@@ -1,1 +1,1 @@
-export type HealthCondition = 'wa_link_down' | 'evolution_circuit_open';
+export type HealthCondition = 'wa_link_down' | 'whatsapp_circuit_open';

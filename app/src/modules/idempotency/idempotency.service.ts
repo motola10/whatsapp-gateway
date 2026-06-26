@@ -26,7 +26,7 @@ export class IdempotencyService {
   }
 
   /**
-   * Compensating rollback: removes the `seen` claim so the next Evolution
+   * Compensating rollback: removes the `seen` claim so the next WhatsApp provider
    * redelivery can re-claim providerMsgId cleanly.
    * Only call when queue.add() throws after isNewMessage() returned true.
    */

@@ -7,8 +7,8 @@
 process.env['NODE_ENV'] = 'test';
 process.env['WEBHOOK_SECRET'] = 'test-webhook-secret-0123456789';
 process.env['REDIS_URL'] = 'redis://localhost:6379';
-process.env['EVOLUTION_API_URL'] = 'http://localhost:8080';
-process.env['EVOLUTION_API_KEY'] = 'test-evolution-api-key';
+process.env['WHATSAPP_API_URL'] = 'http://localhost:8080';
+process.env['WHATSAPP_API_KEY'] = 'test-whatsapp-api-key';
 // PORT intentionally omitted -> schema default (3000).
 // Allowlist: fixture sender jids so e2e tests pass through the gate (Story 1.6).
 // - 100000000000001@lid → v2.2.3 LID-form DM fixture (messages-upsert.dm.json)

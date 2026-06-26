@@ -18,11 +18,11 @@ const REDACT_PATHS = [
   '*.text',
   'WEBHOOK_SECRET',
   '*.WEBHOOK_SECRET',
-  'EVOLUTION_API_KEY',
-  '*.EVOLUTION_API_KEY',
+  'WHATSAPP_API_KEY',
+  '*.WHATSAPP_API_KEY',
   'apiKey',
   '*.apiKey',
-  'apikey', // Evolution wire format uses lowercase; pino redaction is case-sensitive
+  'apikey', // WhatsApp API wire format uses lowercase; pino redaction is case-sensitive
   '*.apikey',
   'password',
   '*.password',

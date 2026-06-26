@@ -65,12 +65,12 @@ describe('OperatorHealthIndicator', () => {
   it('returns down with multiple conditions', () => {
     operatorHealthService.getState.mockReturnValue({
       healthy: false,
-      conditions: ['wa_link_down', 'evolution_circuit_open'],
+      conditions: ['wa_link_down', 'whatsapp_circuit_open'],
     });
     indicator.isHealthy('operator_health');
     expect(fakeHis.down).toHaveBeenCalledWith({
       operator_health: 'degraded',
-      conditions: ['wa_link_down', 'evolution_circuit_open'],
+      conditions: ['wa_link_down', 'whatsapp_circuit_open'],
     });
   });
 });

@@ -1,9 +1,9 @@
 # =============================================================================
-# Story 1.4 [SPIKE] — Dev-only stack to capture real Evolution webhook payloads.
+# Story 1.4 [SPIKE] — Dev-only stack to capture real WhatsApp provider webhook payloads.
 #
 # THIS IS NOT THE PRODUCTION COMPOSE. The production deploy stack
 # (deploy/docker-compose.yml + Caddy) is a later story (3.4). This file exists
-# only to stand up Evolution + Postgres + Redis locally, pair a spare WhatsApp
+# only to stand up WhatsApp provider + Postgres + Redis locally, pair a spare WhatsApp
 # number, and capture raw MESSAGES_UPSERT / CONNECTION_UPDATE webhook payloads
 # into ./captured/ via the in-network `capture` listener (no ngrok, nothing
 # publicly exposed).
@@ -19,42 +19,40 @@ name: wa-gateway-spike-1-4
 
 services:
   postgres:
-    # Evolution's own datastore (WA auth/session). Dev-only; tag-pinned.
+    # WhatsApp provider's own datastore (WA auth/session). Dev-only; tag-pinned.
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: evolution
-      POSTGRES_PASSWORD: evolution
-      POSTGRES_DB: evolution
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway
+      POSTGRES_DB: gateway
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U evolution -d evolution']
+      test: ['CMD-SHELL', 'pg_isready -U gateway -d gateway']
       interval: 5s
       timeout: 5s
       retries: 10
     networks: [spike]
 
   redis:
-    # Evolution's cache. Dev-only; tag-pinned.
+    # WhatsApp provider's cache. Dev-only; tag-pinned.
     image: redis:7-alpine
     restart: unless-stopped
     command: ['redis-server', '--save', '', '--appendonly', 'no']
     networks: [spike]
 
-  evolution-api:
-    # D1: Evolution is VENDORED, UNMODIFIED, and DIGEST-PINNED. We never fork/edit it.
+  whatsapp-provider:
+    # D1: WhatsApp provider is VENDORED, UNMODIFIED, and DIGEST-PINNED. We never fork/edit it.
     # Pinned to the multi-arch index digest for v2.3.7 (amd64 + arm64), resolved
-    # 2026-06-19 via `docker buildx imagetools inspect evoapicloud/evolution-api:v2.3.7`.
-    # Re-resolve and bump deliberately if upgrading (track Evolution releases per D1).
+    # 2026-06-19 via `docker buildx imagetools inspect evoapicloud/whatsapp-provider:v2.3.7`.
+    # Re-resolve and bump deliberately if upgrading (track WhatsApp provider releases per D1).
     #
-    # Registry note: Evolution moved publishing from `atendai/evolution-api`
-    # (frozen at v2.2.3) to `evoapicloud/evolution-api` (v2.3.x+). Upgraded from
-    # v2.2.3 → v2.3.7 because v2.2.3 cannot send to @lid (WhatsApp Linked ID)
-    # recipients: its sendText runs an onWhatsApp/exists check that rejects LIDs
+    # Upgraded to v2.3.7 because earlier versions cannot send to @lid (WhatsApp Linked ID)
+    # recipients: sendText runs an onWhatsApp/exists check that rejects LIDs
     # (HTTP 400 exists:false), breaking the reply path for LID-only senders.
     # v2.3.x routes LID-addressed sends through Baileys natively.
-    image: evoapicloud/evolution-api:v2.3.7@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
+    image: evoapicloud/whatsapp-provider:v2.3.7@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
     restart: unless-stopped
     depends_on:
       postgres:
@@ -69,13 +67,13 @@ services:
     environment:
       # --- Server ---
       SERVER_URL: http://localhost:8080
-      # --- Auth (local dev key; override via EVOLUTION_API_KEY env if you like) ---
-      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-spike-1-4-local-dev-key}
+      # --- Auth (local dev key; override via WHATSAPP_API_KEY env if you like) ---
+      AUTHENTICATION_API_KEY: ${WHATSAPP_API_KEY:-spike-1-4-local-dev-key}
       # --- Database (Postgres) ---
       DATABASE_ENABLED: 'true'
       DATABASE_PROVIDER: postgresql
-      DATABASE_CONNECTION_URI: postgresql://evolution:evolution@postgres:5432/evolution?schema=public
-      DATABASE_CONNECTION_CLIENT_NAME: evolution_spike
+      DATABASE_CONNECTION_URI: postgresql://gateway:gateway@postgres:5432/gateway?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: whatsapp_spike
       DATABASE_SAVE_DATA_INSTANCE: 'true'
       DATABASE_SAVE_DATA_NEW_MESSAGE: 'true'
       DATABASE_SAVE_MESSAGE_UPDATE: 'true'
@@ -84,10 +82,10 @@ services:
       # --- Cache (Redis) ---
       CACHE_REDIS_ENABLED: 'true'
       CACHE_REDIS_URI: redis://redis:6379/6
-      CACHE_REDIS_PREFIX_KEY: evolution_spike
+      CACHE_REDIS_PREFIX_KEY: whatsapp_spike
       CACHE_LOCAL_ENABLED: 'false'
       # --- WhatsApp Web client version override ---
-      # Evolution v2.2.3 bundles an older Baileys web version that WhatsApp now
+      # the provider (v2.2.3 bundles an older Baileys web version that WhatsApp now
       # refuses to handshake (symptom: endless "connecting", no QR ever). Pin to a
       # current web-client version so pairing works. Resolved 2026-06-15 from
       # WhiskeySockets/Baileys baileys-version.json. Bump if pairing regresses.

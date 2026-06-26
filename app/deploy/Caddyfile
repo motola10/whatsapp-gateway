@@ -1,11 +1,11 @@
 # Replace example.com with the operator's real domain before deploying.
 # Caddy auto-provisions Let's Encrypt TLS — ensure ports 80+443 are open on the VPS.
 #
-# After `docker compose up -d`, register the webhook per-instance via Evolution API.
+# After `docker compose up -d`, register the webhook per-instance via WhatsApp API provider.
 # Run this ON THE VPS HOST — localhost:8080 is reachable via the loopback-only bind
-# on the evolution-api service in docker-compose.yml:
+# on the whatsapp-provider service in docker-compose.yml:
 #   curl -X POST http://localhost:8080/webhook/set/{instance} \
-#     -H "apikey: $EVOLUTION_API_KEY" \
+#     -H "apikey: $WHATSAPP_API_KEY" \
 #     -H "Content-Type: application/json" \
 #     -d '{"url":"https://example.com/v1/webhook","webhook_by_events":false,
 #          "events":["MESSAGES_UPSERT","CONNECTION_UPDATE"]}'

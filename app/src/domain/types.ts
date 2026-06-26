@@ -1,7 +1,7 @@
 /**
  * Internal domain types for the WhatsApp gateway.
  * These types are the authoritative internal representation — never let
- * Evolution wire shapes (or any adapter shapes) leak past this boundary (D1).
+ * WhatsApp API wire shapes (or any adapter shapes) leak past this boundary (D1).
  */
 
 export interface InboundMessage {
@@ -21,7 +21,7 @@ export interface InboundMessage {
   text: string; // extracted by messageType (conversation → data.message.conversation)
   /**
    * Unix seconds. Set to wall-clock ingest time (Math.floor(Date.now()/1000))
-   * when Evolution does not provide messageTimestamp — never 0 (epoch-1970).
+   * when the provider does not provide messageTimestamp — never 0 (epoch-1970).
    */
   timestamp: number;
 }

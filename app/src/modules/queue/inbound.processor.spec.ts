@@ -67,7 +67,7 @@ const mockLogger = { log: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockConfigService = {
   get: (key: string) => {
     if (key === 'projectCwd') return '/tmp/test-project';
-    if (key === 'evolution') return { apiUrl: 'http://evo', apiKey: 'k' };
+    if (key === 'whatsapp') return { apiUrl: 'http://evo', apiKey: 'k' };
     return undefined;
   },
 } as unknown as ConfigService<AppConfig, true>;
@@ -372,7 +372,7 @@ describe('InboundProcessor.process — group history embedded in prompt', () => 
     expect(promptArg).toContain('Alice: first');
   });
 
-  it('caps embedded history at historyN even when Evolution returns more messages', async () => {
+  it('caps embedded history at historyN even when the provider returns more messages', async () => {
     mockAgentSession.runTurn.mockResolvedValue('ok');
     mockReadFile.mockResolvedValue(JSON.stringify({ historyN: 2 }));
     mockFetch.mockResolvedValueOnce(

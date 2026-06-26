@@ -62,12 +62,12 @@ describe('OperatorHealthService', () => {
 
     it('can track multiple distinct conditions', () => {
       service.markDegraded('wa_link_down');
-      service.markDegraded('evolution_circuit_open');
+      service.markDegraded('whatsapp_circuit_open');
       const { healthy, conditions } = service.getState();
       expect(healthy).toBe(false);
       expect(conditions).toHaveLength(2);
       expect(conditions).toContain('wa_link_down');
-      expect(conditions).toContain('evolution_circuit_open');
+      expect(conditions).toContain('whatsapp_circuit_open');
     });
   });
 
@@ -92,10 +92,10 @@ describe('OperatorHealthService', () => {
 
     it('returns to healthy only when all conditions are cleared', () => {
       service.markDegraded('wa_link_down');
-      service.markDegraded('evolution_circuit_open');
+      service.markDegraded('whatsapp_circuit_open');
       service.clearDegraded('wa_link_down');
       expect(service.getState().healthy).toBe(false);
-      service.clearDegraded('evolution_circuit_open');
+      service.clearDegraded('whatsapp_circuit_open');
       expect(service.getState().healthy).toBe(true);
     });
   });

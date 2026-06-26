@@ -7,24 +7,24 @@
 # BEFORE starting:
 #   1. Copy app/.env.sample → app/.env (gateway container runtime env):
 #        REDIS_URL=redis://redis:6379
-#        EVOLUTION_API_URL=http://evolution-api:8080
-#        EVOLUTION_API_KEY=<same as evolution/.env AUTHENTICATION_API_KEY>
+#        WHATSAPP_API_URL=http://whatsapp-provider:8080
+#        WHATSAPP_API_KEY=<same as whatsapp-provider/.env AUTHENTICATION_API_KEY>
 #        WEBHOOK_SECRET=<long random string>
 #   2. Create app/deploy/.env (NEXT TO THIS FILE) for compose ${...} interpolation:
 #        POSTGRES_PASSWORD=<long random string>
 #        PROJECT_CWD=<absolute host path of the agent's project; bind-mounted into gateway>
 #      Compose reads .env from this file's directory for interpolation. POSTGRES_PASSWORD
-#      drives BOTH the postgres container AND Evolution's DB URI (single source of truth);
+#      drives BOTH the postgres container AND the provider's DB URI (single source of truth);
 #      PROJECT_CWD drives BOTH the gateway bind-mount AND the app's session cwd. This file
-#      is NOT the same as evolution/.env or app/.env (those are container env_files and are
+#      is NOT the same as whatsapp-provider/.env or app/.env (those are container env_files and are
 #      NOT interpolated by compose).
-#   3. Copy app/deploy/evolution/.env.sample → app/deploy/evolution/.env and fill in
+#   3. Copy app/deploy/whatsapp-provider/.env.sample → app/deploy/whatsapp-provider/.env and fill in
 #      AUTHENTICATION_API_KEY. (Do NOT set DATABASE_CONNECTION_URI there — compose injects it.)
 #   4. Replace 'example.com' in Caddyfile with your real domain.
 #   5. After `up -d`, register the webhook per-instance. Run this ON THE VPS HOST
-#      (localhost:8080 is reachable via the loopback-only bind on evolution-api):
+#      (localhost:8080 is reachable via the loopback-only bind on whatsapp-provider):
 #        curl -X POST http://localhost:8080/webhook/set/{instance} \
-#          -H "apikey: $EVOLUTION_API_KEY" \
+#          -H "apikey: $WHATSAPP_API_KEY" \
 #          -H "Content-Type: application/json" \
 #          -d '{"url":"https://<domain>/v1/webhook","webhook_by_events":false,
 #               "events":["MESSAGES_UPSERT","CONNECTION_UPDATE"]}'
@@ -38,20 +38,20 @@ name: wa-gateway
 
 services:
   postgres:
-    # Evolution's own datastore (WhatsApp auth/session). Digest-pinned.
+    # WhatsApp provider's own datastore (WhatsApp auth/session). Digest-pinned.
     image: postgres:16-alpine
     restart: always
     environment:
-      POSTGRES_USER: evolution
+      POSTGRES_USER: gateway
       # CRITICAL: inject via app/deploy/.env or Docker Secrets — never hardcode.
       # Fail fast (:?) so an unset password aborts `up` instead of silently
       # creating postgres with an empty password.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in app/deploy/.env}
-      POSTGRES_DB: evolution
+      POSTGRES_DB: gateway
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U evolution -d evolution']
+      test: ['CMD-SHELL', 'pg_isready -U gateway -d gateway']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -74,11 +74,11 @@ services:
       retries: 5
     networks: [wa-gateway]
 
-  evolution-api:
+  whatsapp-provider:
     # D1: digest-pinned — DO NOT change without deliberate upgrade decision.
     # v2.3.x required: v2.2.3 cannot send to @lid recipients (HTTP 400 exists:false).
     # Registry: evoapicloud/ (not atendai/ which is frozen at v2.2.3).
-    image: evoapicloud/evolution-api:v2.3.7@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
+    image: evoapicloud/whatsapp-provider:v2.3.7@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
     restart: always
     ports:
       # Loopback-ONLY (127.0.0.1): NOT reachable from the internet, so AC1's intent
@@ -91,13 +91,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    env_file: ./evolution/.env
+    env_file: ./whatsapp-provider/.env
     environment:
       # Single source of truth for the DB password: ${POSTGRES_PASSWORD} (app/deploy/.env).
-      # Set HERE (not in evolution/.env) because env_file values are NOT interpolated by
+      # Set HERE (not in whatsapp-provider/.env) because env_file values are NOT interpolated by
       # compose. This overrides any DATABASE_CONNECTION_URI from the env_file and keeps
-      # Evolution's credentials in lockstep with the postgres container password.
-      DATABASE_CONNECTION_URI: postgresql://evolution:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in app/deploy/.env}@postgres:5432/evolution?schema=public
+      # WhatsApp provider's credentials in lockstep with the postgres container password.
+      DATABASE_CONNECTION_URI: postgresql://gateway:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in app/deploy/.env}@postgres:5432/gateway?schema=public
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- http://localhost:8080/ || exit 1']
       interval: 15s
@@ -112,7 +112,7 @@ services:
       dockerfile: Dockerfile
     restart: always
     depends_on:
-      evolution-api:
+      whatsapp-provider:
         condition: service_healthy
       redis:
         condition: service_healthy

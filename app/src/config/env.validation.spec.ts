@@ -5,9 +5,9 @@ const validEnv = (): Record<string, unknown> => ({
   PORT: '4000',
   WEBHOOK_SECRET: 'a-sufficiently-long-secret',
   REDIS_URL: 'redis://localhost:6379',
-  EVOLUTION_API_URL: 'http://localhost:8080',
-  EVOLUTION_API_KEY: 'evolution-key',
-  EVOLUTION_INSTANCE_NAME: 'spike',
+  WHATSAPP_API_URL: 'http://localhost:8080',
+  WHATSAPP_API_KEY: 'test-api-key',
+  WHATSAPP_INSTANCE_NAME: 'spike',
 });
 
 describe('validate (env schema)', () => {
@@ -37,9 +37,9 @@ describe('validate (env schema)', () => {
   it.each([
     'WEBHOOK_SECRET',
     'REDIS_URL',
-    'EVOLUTION_API_URL',
-    'EVOLUTION_API_KEY',
-    'EVOLUTION_INSTANCE_NAME',
+    'WHATSAPP_API_URL',
+    'WHATSAPP_API_KEY',
+    'WHATSAPP_INSTANCE_NAME',
   ])('throws when required var %s is missing', (key) => {
     const env = validEnv();
     delete env[key];
@@ -59,10 +59,10 @@ describe('validate (env schema)', () => {
     ).toThrow(/REDIS_URL/);
   });
 
-  it('throws when EVOLUTION_API_URL is not a valid URL', () => {
+  it('throws when WHATSAPP_API_URL is not a valid URL', () => {
     expect(() =>
-      validate({ ...validEnv(), EVOLUTION_API_URL: 'not-a-url' }),
-    ).toThrow(/EVOLUTION_API_URL/);
+      validate({ ...validEnv(), WHATSAPP_API_URL: 'not-a-url' }),
+    ).toThrow(/WHATSAPP_API_URL/);
   });
 
   it('throws when PORT is not numeric', () => {
@@ -72,9 +72,9 @@ describe('validate (env schema)', () => {
   it('aggregates multiple errors into one message', () => {
     const env = validEnv();
     delete env['WEBHOOK_SECRET'];
-    delete env['EVOLUTION_API_KEY'];
+    delete env['WHATSAPP_API_KEY'];
     expect(() => validate(env)).toThrow(
-      /WEBHOOK_SECRET[\s\S]*EVOLUTION_API_KEY/,
+      /WEBHOOK_SECRET[\s\S]*WHATSAPP_API_KEY/,
     );
   });
 });

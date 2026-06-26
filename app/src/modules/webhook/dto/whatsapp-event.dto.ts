@@ -10,9 +10,9 @@ import {
   ValidateNested,
 } from 'class-validator';
 // ValidateNested is used on `data` and `key` but intentionally NOT on `message`
-// (see comment on EvolutionEventDataDto.message for why).
+// (see comment on WhatsAppEventDataDto.message for why).
 
-export class EvolutionKeyDto {
+export class WhatsAppKeyDto {
   @IsString()
   @IsNotEmpty()
   remoteJid!: string;
@@ -24,7 +24,7 @@ export class EvolutionKeyDto {
   @IsNotEmpty()
   id!: string;
 
-  // ── Evolution v2.3.x additions ──────────────────────────────────────────────
+  // ── WhatsApp API v2.3.x additions ──────────────────────────────────────────────
   // From v2.3.0 the key carries WhatsApp LID-addressing metadata. With the global
   // ValidationPipe (forbidNonWhitelisted: true) these must be declared or the
   // whole payload 400s. We don't act on them yet — remoteJid already resolves to
@@ -53,11 +53,11 @@ export class EvolutionKeyDto {
 
 /**
  * Models the `message` sub-object for `messages.upsert`.
- * NOT validated with @ValidateNested because Evolution sends many extra
+ * NOT validated with @ValidateNested because the provider sends many extra
  * fields here (e.g. messageContextInfo) that we don't model — the route-scoped
  * pipe strips unknowns, and class-transformer transforms only declared fields.
  */
-export class EvolutionMessageContentDto {
+export class WhatsAppMessageContentDto {
   @IsOptional()
   @IsString()
   conversation?: string;
@@ -66,10 +66,10 @@ export class EvolutionMessageContentDto {
 /**
  * Models `data.contextInfo` — a sibling of `data.message` (NOT nested inside
  * it; verified live, Story 4.2). NOT validated with @ValidateNested because
- * Evolution sends extra sibling fields (`groupMentions`, `statusAttributions`)
- * we don't model — same rationale as `EvolutionMessageContentDto` above.
+ * The provider sends extra sibling fields (`groupMentions`, `statusAttributions`)
+ * we don't model — same rationale as `WhatsAppMessageContentDto` above.
  */
-export class EvolutionContextInfoDto {
+export class WhatsAppContextInfoDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
@@ -82,13 +82,13 @@ export class EvolutionContextInfoDto {
  * Extra fields per event type that aren't modelled here are declared below
  * to keep the global ValidationPipe (forbidNonWhitelisted: true) happy.
  */
-export class EvolutionEventDataDto {
+export class WhatsAppEventDataDto {
   // ── messages.upsert ─────────────────────────────────────────────────────────
 
   @IsOptional()
   @ValidateNested()
-  @Type(() => EvolutionKeyDto)
-  key?: EvolutionKeyDto;
+  @Type(() => WhatsAppKeyDto)
+  key?: WhatsAppKeyDto;
 
   @IsOptional()
   @IsString()
@@ -98,22 +98,22 @@ export class EvolutionEventDataDto {
   @IsString()
   status?: string;
 
-  // @ValidateNested intentionally absent — Evolution sends extra sub-fields here
+  // @ValidateNested intentionally absent — The provider sends extra sub-fields here
   // (e.g. messageContextInfo) that we don't model. @ValidateNested would cause
   // the global forbidNonWhitelisted pipe to 400 those fields. @Type still maps
   // `conversation` via class-transformer; nested properties are not recursively
   // validated against the whitelist.
   @IsOptional()
   @IsObject()
-  @Type(() => EvolutionMessageContentDto)
-  message?: EvolutionMessageContentDto;
+  @Type(() => WhatsAppMessageContentDto)
+  message?: WhatsAppMessageContentDto;
 
   // Sibling of `message` (NOT nested under it — verified live, Story 4.2).
-  // @ValidateNested intentionally absent — see EvolutionContextInfoDto comment.
+  // @ValidateNested intentionally absent — see WhatsAppContextInfoDto comment.
   @IsOptional()
   @IsObject()
-  @Type(() => EvolutionContextInfoDto)
-  contextInfo?: EvolutionContextInfoDto;
+  @Type(() => WhatsAppContextInfoDto)
+  contextInfo?: WhatsAppContextInfoDto;
 
   @IsOptional()
   @IsString()
@@ -142,7 +142,7 @@ export class EvolutionEventDataDto {
   wuid?: string;
 
   // v2.3.7 connection.update "open" payload adds this between wuid and
-  // profilePictureUrl (evolution-api whatsapp.baileys.service.js
+  // profilePictureUrl (whatsapp-provider baileys.service.js
   // sendDataWebhook("connection.update", {...})). Stale 2026-06-15 fixture
   // predates it; undeclared field 400s under forbidNonWhitelisted: true.
   @IsOptional()
@@ -163,18 +163,18 @@ export class EvolutionEventDataDto {
 }
 
 /**
- * Envelope DTO for all Evolution webhook events.
+ * Envelope DTO for all WhatsApp API provider webhook events.
  *
  * Design note — ValidationPipe tension:
  * The global ValidationPipe uses forbidNonWhitelisted: true, which would 400
- * any Evolution payload that carries extra envelope fields (apikey, sender,
+ * any provider payload that carries extra envelope fields (apikey, sender,
  * destination, server_url, date_time).  We declare those fields here as
  * @IsOptional() so the global pipe treats them as whitelisted.  The
  * route-scoped pipe on the webhook handler uses forbidNonWhitelisted: false
- * as belt-and-suspenders for any future Evolution envelope additions we
+ * as belt-and-suspenders for any future provider envelope additions we
  * haven't modelled yet.
  */
-export class EvolutionEventDto {
+export class WhatsAppEventDto {
   @IsString()
   event!: string;
 
@@ -183,8 +183,8 @@ export class EvolutionEventDto {
 
   @IsObject()
   @ValidateNested()
-  @Type(() => EvolutionEventDataDto)
-  data!: EvolutionEventDataDto;
+  @Type(() => WhatsAppEventDataDto)
+  data!: WhatsAppEventDataDto;
 
   // ── Extra envelope fields — whitelisted so global pipe doesn't 400 them ─────
 
