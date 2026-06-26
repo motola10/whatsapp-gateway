@@ -1,0 +1,111 @@
+# =============================================================================
+# Story 1.4 [SPIKE] — Dev-only stack to capture real Evolution webhook payloads.
+#
+# THIS IS NOT THE PRODUCTION COMPOSE. The production deploy stack
+# (deploy/docker-compose.yml + Caddy) is a later story (3.4). This file exists
+# only to stand up Evolution + Postgres + Redis locally, pair a spare WhatsApp
+# number, and capture raw MESSAGES_UPSERT / CONNECTION_UPDATE webhook payloads
+# into ./captured/ via the in-network `capture` listener (no ngrok, nothing
+# publicly exposed).
+#
+# Run:   docker compose -f app/deploy/docker-compose.dev.yml up
+# Stop:  docker compose -f app/deploy/docker-compose.dev.yml down
+# Reset: docker compose -f app/deploy/docker-compose.dev.yml down -v   (wipes WA pairing)
+#
+# Full runbook: app/deploy/RUNBOOK.spike-1.4.md
+# =============================================================================
+
+name: wa-gateway-spike-1-4
+
+services:
+  postgres:
+    # Evolution's own datastore (WA auth/session). Dev-only; tag-pinned.
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: evolution
+      POSTGRES_DB: evolution
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U evolution -d evolution']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [spike]
+
+  redis:
+    # Evolution's cache. Dev-only; tag-pinned.
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    networks: [spike]
+
+  evolution-api:
+    # D1: Evolution is VENDORED, UNMODIFIED, and DIGEST-PINNED. We never fork/edit it.
+    # Pinned to the multi-arch index digest for v2.3.7 (amd64 + arm64), resolved
+    # 2026-06-19 via `docker buildx imagetools inspect evoapicloud/evolution-api:v2.3.7`.
+    # Re-resolve and bump deliberately if upgrading (track Evolution releases per D1).
+    #
+    # Registry note: Evolution moved publishing from `atendai/evolution-api`
+    # (frozen at v2.2.3) to `evoapicloud/evolution-api` (v2.3.x+). Upgraded from
+    # v2.2.3 → v2.3.7 because v2.2.3 cannot send to @lid (WhatsApp Linked ID)
+    # recipients: its sendText runs an onWhatsApp/exists check that rejects LIDs
+    # (HTTP 400 exists:false), breaking the reply path for LID-only senders.
+    # v2.3.x routes LID-addressed sends through Baileys natively.
+    image: evoapicloud/evolution-api:v2.3.7@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      # Exposed to the host ONLY so you can open the Manager UI / call the REST
+      # API to pair the instance. Webhooks do NOT use this — they go in-network
+      # to the `capture` service below.
+      - '8080:8080'
+    environment:
+      # --- Server ---
+      SERVER_URL: http://localhost:8080
+      # --- Auth (local dev key; override via EVOLUTION_API_KEY env if you like) ---
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-spike-1-4-local-dev-key}
+      # --- Database (Postgres) ---
+      DATABASE_ENABLED: 'true'
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:evolution@postgres:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: evolution_spike
+      DATABASE_SAVE_DATA_INSTANCE: 'true'
+      DATABASE_SAVE_DATA_NEW_MESSAGE: 'true'
+      DATABASE_SAVE_MESSAGE_UPDATE: 'true'
+      DATABASE_SAVE_DATA_CONTACTS: 'true'
+      DATABASE_SAVE_DATA_CHATS: 'true'
+      # --- Cache (Redis) ---
+      CACHE_REDIS_ENABLED: 'true'
+      CACHE_REDIS_URI: redis://redis:6379/6
+      CACHE_REDIS_PREFIX_KEY: evolution_spike
+      CACHE_LOCAL_ENABLED: 'false'
+      # --- WhatsApp Web client version override ---
+      # Evolution v2.2.3 bundles an older Baileys web version that WhatsApp now
+      # refuses to handshake (symptom: endless "connecting", no QR ever). Pin to a
+      # current web-client version so pairing works. Resolved 2026-06-15 from
+      # WhiskeySockets/Baileys baileys-version.json. Bump if pairing regresses.
+      CONFIG_SESSION_PHONE_VERSION: 2.3000.1035194821
+      # ponytail: Story 1.4 spike used a global, account-wide webhook (WEBHOOK_GLOBAL_*)
+      # + an unauthenticated `capture` listener to grab sample payloads. It forwarded
+      # EVERY event the WhatsApp account saw (including unrelated chats) to plaintext
+      # disk, and ran for days after the spike was done (2026-06-20 incident). The
+      # spike's job is finished — fixtures already exist under app/test/fixtures/.
+      # Real event delivery uses the per-instance webhook (POST /webhook/set/{instance}),
+      # registered by start-capture.sh or the gateway's own pairing flow — never re-add
+      # WEBHOOK_GLOBAL_ENABLED / a capture listener for ordinary operation.
+      LANGUAGE: en
+    networks: [spike]
+
+volumes:
+  postgres_data:
+
+networks:
+  spike:
+    driver: bridge

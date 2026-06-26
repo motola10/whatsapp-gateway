@@ -1,0 +1,13 @@
+{
+  "event": "connection.update",
+  "instance": "spike",
+  "data": {
+    "instance": "spike",
+    "state": "connecting",
+    "statusReason": 200
+  },
+  "destination": "http://capture:3001/webhook",
+  "date_time": "2026-06-15T18:40:26.304Z",
+  "server_url": "http://localhost:8080",
+  "apikey": "00000000-0000-0000-0000-000000000000"
+}

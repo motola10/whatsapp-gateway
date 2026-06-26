@@ -1,0 +1,32 @@
+# dependencies
+/node_modules
+
+# build output
+/dist
+
+# test coverage
+/coverage
+
+# secrets / env (real .env never committed; commit the .env.sample template only)
+.env
+.env.*
+!.env.sample
+
+# logs
+*.log
+
+# gateway.sh runtime PID file
+*.pid
+
+# Story 1.4 spike — raw (UN-sanitized) captured webhook payloads. Never commit
+# these; only the sanitized fixtures under test/fixtures/ are committed.
+/deploy/captured/
+
+# Story 3.4 — Postgres backup dumps produced by deploy/backup.sh. Never commit.
+/deploy/backups/
+
+# OS / editor
+.DS_Store
+
+# Story 2.1 spike — runtime session state (captures session_id between step1/step2; not for commit)
+/scripts/spike-2-1/.session-state.json

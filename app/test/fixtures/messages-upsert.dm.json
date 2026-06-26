@@ -1,0 +1,35 @@
+{
+  "event": "messages.upsert",
+  "instance": "spike",
+  "data": {
+    "key": {
+      "remoteJid": "100000000000001@lid",
+      "fromMe": false,
+      "id": "3EB0FACE1234567890AB"
+    },
+    "pushName": "Test User",
+    "status": "DELIVERY_ACK",
+    "message": {
+      "conversation": "hello from the test number",
+      "messageContextInfo": {
+        "deviceListMetadata": {
+          "senderKeyHash": "U0FNUExFX0gxAA==",
+          "senderTimestamp": "1700000000",
+          "recipientKeyHash": "U0FNUExFX0gyAA==",
+          "recipientTimestamp": "1700000000"
+        },
+        "deviceListMetadataVersion": 2,
+        "messageSecret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      }
+    },
+    "messageType": "conversation",
+    "messageTimestamp": 1781559663,
+    "instanceId": "00000000-0000-4000-8000-000000000000",
+    "source": "unknown"
+  },
+  "destination": "http://capture:3001/webhook",
+  "date_time": "2026-06-15T18:41:03.825Z",
+  "sender": "15550001111@s.whatsapp.net",
+  "server_url": "http://localhost:8080",
+  "apikey": "00000000-0000-0000-0000-000000000000"
+}

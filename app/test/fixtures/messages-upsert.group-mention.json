@@ -1,0 +1,37 @@
+{
+  "event": "messages.upsert",
+  "instance": "spike",
+  "data": {
+    "key": {
+      "remoteJid": "15551230002-1437920307@g.us",
+      "fromMe": false,
+      "id": "3EB0FACE1234567890AC",
+      "participant": "100000000000001@lid",
+      "participantAlt": "15551230001@s.whatsapp.net",
+      "addressingMode": "lid"
+    },
+    "pushName": "Test User",
+    "status": "DELIVERY_ACK",
+    "message": {
+      "messageContextInfo": {
+        "threadId": [],
+        "messageSecret": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      },
+      "conversation": "@100000000000002 testing 3"
+    },
+    "contextInfo": {
+      "mentionedJid": ["100000000000002@lid"],
+      "groupMentions": [],
+      "statusAttributions": []
+    },
+    "messageType": "conversation",
+    "messageTimestamp": 1781823300,
+    "instanceId": "00000000-0000-4000-8000-000000000000",
+    "source": "unknown"
+  },
+  "destination": "http://capture:3001/webhook",
+  "date_time": "2026-06-23T21:50:53.000Z",
+  "sender": "15550001111@s.whatsapp.net",
+  "server_url": "http://localhost:8080",
+  "apikey": "00000000-0000-0000-0000-000000000000"
+}

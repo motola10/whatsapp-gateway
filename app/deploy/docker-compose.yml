@@ -1,0 +1,164 @@
+# =============================================================================
+# Production deploy stack — Story 3.4
+#
+# Run:    docker compose -f app/deploy/docker-compose.yml up -d
+# Stop:   docker compose -f app/deploy/docker-compose.yml down
+#
+# BEFORE starting:
+#   1. Copy app/.env.sample → app/.env (gateway container runtime env):
+#        REDIS_URL=redis://redis:6379
+#        EVOLUTION_API_URL=http://evolution-api:8080
+#        EVOLUTION_API_KEY=<same as evolution/.env AUTHENTICATION_API_KEY>
+#        WEBHOOK_SECRET=<long random string>
+#   2. Create app/deploy/.env (NEXT TO THIS FILE) for compose ${...} interpolation:
+#        POSTGRES_PASSWORD=<long random string>
+#        PROJECT_CWD=<absolute host path of the agent's project; bind-mounted into gateway>
+#      Compose reads .env from this file's directory for interpolation. POSTGRES_PASSWORD
+#      drives BOTH the postgres container AND Evolution's DB URI (single source of truth);
+#      PROJECT_CWD drives BOTH the gateway bind-mount AND the app's session cwd. This file
+#      is NOT the same as evolution/.env or app/.env (those are container env_files and are
+#      NOT interpolated by compose).
+#   3. Copy app/deploy/evolution/.env.sample → app/deploy/evolution/.env and fill in
+#      AUTHENTICATION_API_KEY. (Do NOT set DATABASE_CONNECTION_URI there — compose injects it.)
+#   4. Replace 'example.com' in Caddyfile with your real domain.
+#   5. After `up -d`, register the webhook per-instance. Run this ON THE VPS HOST
+#      (localhost:8080 is reachable via the loopback-only bind on evolution-api):
+#        curl -X POST http://localhost:8080/webhook/set/{instance} \
+#          -H "apikey: $EVOLUTION_API_KEY" \
+#          -H "Content-Type: application/json" \
+#          -d '{"url":"https://<domain>/v1/webhook","webhook_by_events":false,
+#               "events":["MESSAGES_UPSERT","CONNECTION_UPDATE"]}'
+#      WEBHOOK_GLOBAL_* env vars are unreliable (verified spike 1.4) — per-instance
+#      registration is the only reliable path.
+#   6. Pair WhatsApp once: SSH-tunnel the Manager UI and scan the QR in your browser:
+#        ssh -L 8080:127.0.0.1:8080 <vps>    then open http://localhost:8080
+# =============================================================================
+
+name: wa-gateway
+
+services:
+  postgres:
+    # Evolution's own datastore (WhatsApp auth/session). Digest-pinned.
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: evolution
+      # CRITICAL: inject via app/deploy/.env or Docker Secrets — never hardcode.
+      # Fail fast (:?) so an unset password aborts `up` instead of silently
+      # creating postgres with an empty password.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in app/deploy/.env}
+      POSTGRES_DB: evolution
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U evolution -d evolution']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [wa-gateway]
+
+  redis:
+    # Bridge datastore: idempotency, BullMQ queues, routing + approval state.
+    # Persistence MUST be on — losing Redis means replayed messages re-trigger
+    # agent turns and queued sends are lost. Dev compose has no persistence.
+    image: redis:7-alpine
+    restart: always
+    command: ['redis-server', '--save', '60', '1', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [wa-gateway]
+
+  evolution-api:
+    # D1: digest-pinned — DO NOT change without deliberate upgrade decision.
+    # v2.3.x required: v2.2.3 cannot send to @lid recipients (HTTP 400 exists:false).
+    # Registry: evoapicloud/ (not atendai/ which is frozen at v2.2.3).
+    image: evoapicloud/evolution-api:v2.3.7@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
+    restart: always
+    ports:
+      # Loopback-ONLY (127.0.0.1): NOT reachable from the internet, so AC1's intent
+      # (nothing publicly exposed) holds. Needed for one-time WhatsApp QR pairing via
+      # the Manager UI — operator SSH-tunnels: `ssh -L 8080:127.0.0.1:8080 <vps>`.
+      # Deliberate, loopback-scoped relaxation of AC1's literal "only Caddy binds ports".
+      - '127.0.0.1:8080:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: ./evolution/.env
+    environment:
+      # Single source of truth for the DB password: ${POSTGRES_PASSWORD} (app/deploy/.env).
+      # Set HERE (not in evolution/.env) because env_file values are NOT interpolated by
+      # compose. This overrides any DATABASE_CONNECTION_URI from the env_file and keeps
+      # Evolution's credentials in lockstep with the postgres container password.
+      DATABASE_CONNECTION_URI: postgresql://evolution:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in app/deploy/.env}@postgres:5432/evolution?schema=public
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:8080/ || exit 1']
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [wa-gateway]
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      evolution-api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file: ../.env
+    environment:
+      # PROJECT_CWD comes from app/deploy/.env (compose interpolation) so the SAME
+      # value drives the bind-mount below AND the app's Agent SDK session cwd. Setting
+      # it here (not relying on ../.env) keeps the mount path and the runtime path in sync.
+      PROJECT_CWD: ${PROJECT_CWD:?set PROJECT_CWD in app/deploy/.env}
+    volumes:
+      # The agent's project dir must exist at the SAME absolute path inside the
+      # container — the Agent SDK scopes each session's cwd to PROJECT_CWD, and file
+      # tools resolve real paths there. Without this mount the cwd is absent → tools fail.
+      - ${PROJECT_CWD}:${PROJECT_CWD}
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://localhost:3000/v1/health/live || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks: [wa-gateway]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ['CMD', 'caddy', 'validate', '--config', '/etc/caddy/Caddyfile']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks: [wa-gateway]
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  wa-gateway:
+    driver: bridge
